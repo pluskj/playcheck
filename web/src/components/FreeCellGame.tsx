@@ -51,7 +51,7 @@ function playCardSfx(muted: boolean, type: "pick" | "place" | "win", ctxRef: Rea
 export function FreeCellGame() {
   const [state, setState] = useState<FreeCellState>(() => initFreeCell());
   const [history, setHistory] = useState<FreeCellState[]>([]);
-  const [sel, setSel] = useState<{ from: "free" | "col"; index: number } | null>(null);
+  const [sel, setSel] = useState<{ from: "free" | "col"; index: number; cardIdx?: number } | null>(null);
   const [hintTarget, setHintTarget] = useState<{ from: "free" | "col"; index: number; text: string } | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -139,36 +139,82 @@ export function FreeCellGame() {
     setSel(null);
   };
 
-  const handleColClick = (colIdx: number) => {
-    if (!sel) {
-      if (state.columns[colIdx].length > 0) {
-        playCardSfx(muted, "pick", audioCtxRef);
-        setSel({ from: "col", index: colIdx });
+  const isValidRun = (cards: Card[]) => {
+    for (let i = 0; i < cards.length - 1; i++) {
+      if (isRed(cards[i].suit) === isRed(cards[i + 1].suit) || cards[i].rank !== cards[i + 1].rank + 1) {
+        return false;
       }
+    }
+    return true;
+  };
+
+  const getSelectedCards = (): Card[] => {
+    if (!sel) return [];
+    if (sel.from === "free") {
+      const c = state.freeCells[sel.index];
+      return c ? [c] : [];
+    }
+    const col = state.columns[sel.index];
+    const start = sel.cardIdx ?? col.length - 1;
+    return col.slice(start);
+  };
+
+  const maxSupermove = (targetIsEmpty: boolean) => {
+    const emptyFree = state.freeCells.filter((c) => c === null).length;
+    const emptyCols = Math.max(
+      0,
+      state.columns.filter((c) => c.length === 0).length - (targetIsEmpty ? 1 : 0)
+    );
+    return (1 + emptyFree) * Math.pow(2, emptyCols);
+  };
+
+  const handleColClick = (colIdx: number, cardIdx?: number) => {
+    if (!sel) {
+      const col = state.columns[colIdx];
+      if (col.length === 0) return;
+      const start = cardIdx ?? col.length - 1;
+      const run = col.slice(start);
+      if (!isValidRun(run)) return;
+      playCardSfx(muted, "pick", audioCtxRef);
+      setSel({ from: "col", index: colIdx, cardIdx: start });
       return;
     }
     if (sel.from === "col" && sel.index === colIdx) {
       setSel(null);
       return;
     }
-    const card = getSelectedCard();
-    if (!card) {
+    const moving = getSelectedCards();
+    if (moving.length === 0) {
       setSel(null);
       return;
     }
     const targetCol = state.columns[colIdx];
     const targetTop = targetCol[targetCol.length - 1];
-    const valid =
+    const lead = moving[0];
+    const validStack =
       !targetTop ||
-      (isRed(targetTop.suit) !== isRed(card.suit) && targetTop.rank === card.rank + 1);
-    if (!valid) {
+      (isRed(targetTop.suit) !== isRed(lead.suit) && targetTop.rank === lead.rank + 1);
+    const withinLimit = moving.length <= maxSupermove(targetCol.length === 0);
+
+    if (!validStack || !withinLimit) {
       setSel(null);
       return;
     }
-    const cleaned = removeSelectedFromSource(state);
+
+    const nextFree = [...state.freeCells];
+    const nextCols = state.columns.map((c) => [...c]);
+    if (sel.from === "free") {
+      nextFree[sel.index] = null;
+    } else {
+      const start = sel.cardIdx ?? nextCols[sel.index].length - 1;
+      nextCols[sel.index] = nextCols[sel.index].slice(0, start);
+    }
+    nextCols[colIdx] = [...nextCols[colIdx], ...moving];
+
     pushState({
-      ...cleaned,
-      columns: cleaned.columns.map((c, i) => (i === colIdx ? [...c, card] : c)),
+      ...state,
+      freeCells: nextFree,
+      columns: nextCols,
       moves: state.moves + 1,
     });
     setSel(null);
@@ -455,6 +501,11 @@ export function FreeCellGame() {
               ) : (
                 col.map((card, idx) => {
                   const isTop = idx === col.length - 1;
+                  const canDragStack = isValidRun(col.slice(idx));
+                  const isSelected =
+                    sel?.from === "col" &&
+                    sel.index === ci &&
+                    idx >= (sel.cardIdx ?? col.length - 1);
                   return (
                     <div
                       key={card.id}
@@ -464,10 +515,12 @@ export function FreeCellGame() {
                       <CardView
                         card={card}
                         small
-                        draggable={isTop}
-                        onDragStart={() => isTop && setSel({ from: "col", index: ci })}
-                        selected={sel?.from === "col" && sel.index === ci && isTop}
-                        onClick={() => handleColClick(ci)}
+                        draggable={canDragStack}
+                        onDragStart={() =>
+                          canDragStack && setSel({ from: "col", index: ci, cardIdx: idx })
+                        }
+                        selected={isSelected}
+                        onClick={() => handleColClick(ci, idx)}
                         onDoubleClick={() => isTop && handleDoubleClick("col", ci)}
                       />
                     </div>
