@@ -487,6 +487,7 @@ export function Jewel2Game() {
 
   // Color gauges (0..5) -> every BONUS_THRESHOLD cleared earns a Bonus Jewel in the 3x3 tray
   const [colorCounts, setColorCounts] = useState<number[]>([0, 0, 0, 0, 0, 0]);
+  const colorCountsRef = useRef<number[]>([0, 0, 0, 0, 0, 0]);
   const [bonusTray, setBonusTray] = useState<number[]>([]); // gem types stored in left tray (max 9)
   const [activeBonusIdx, setActiveBonusIdx] = useState<number | null>(null);
 
@@ -610,17 +611,16 @@ export function Jewel2Game() {
       });
 
       const earned: number[] = [];
-      setColorCounts((prev) => {
-        const next = [...prev];
-        for (let i = 0; i < 6; i++) {
-          next[i] += added[i];
-          while (next[i] >= BONUS_THRESHOLD) {
-            next[i] -= BONUS_THRESHOLD;
-            earned.push(i);
-          }
+      const next = [...colorCountsRef.current];
+      for (let i = 0; i < 6; i++) {
+        next[i] += added[i];
+        while (next[i] >= BONUS_THRESHOLD) {
+          next[i] -= BONUS_THRESHOLD;
+          earned.push(i);
         }
-        return next;
-      });
+      }
+      colorCountsRef.current = next;
+      setColorCounts(next);
 
       if (earned.length > 0) {
         sfx.bonusEarn();
@@ -1040,6 +1040,7 @@ export function Jewel2Game() {
     setBoard(createLevelBoard(1));
     setScore(0);
     setLevelScore(0);
+    colorCountsRef.current = [0, 0, 0, 0, 0, 0];
     setColorCounts([0, 0, 0, 0, 0, 0]);
     setBonusTray([]);
     setActiveBonusIdx(null);
