@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { GameEmbed } from "@/components/GameEmbed";
+import { Jewel2Game } from "@/components/Jewel2Game";
 import { AdSlot } from "@/components/AdSlot";
 
 export const metadata = { title: "Jewel 2 쥬얼리 보석 매치3 무료 웹게임" };
@@ -12,14 +12,7 @@ export default function JewelPage() {
         <ArrowLeft className="h-3.5 w-3.5" />
         전체 게임 목록
       </Link>
-      <GameEmbed
-        title="Jewel 2 보석 매치3"
-        src="/games/jewel/index.html"
-        minHeight="720px"
-        creditName="remarkablegames/match3"
-        creditUrl="https://github.com/remarkablegames/match3"
-        license="MIT License"
-      />
+      <Jewel2Game />
       <AdSlot slotName="play-jewel-bottom" />
     </div>
   );

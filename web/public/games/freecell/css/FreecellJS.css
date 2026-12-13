@@ -17,8 +17,9 @@
 body {
     margin: 0px;
     overflow: hidden;
-    background: url('../img/table_pattern.jpg');
-    background-size: 100% 100%;
+    background: radial-gradient(ellipse at 50% 35%, rgba(28, 138, 82, 0.28), rgba(4, 30, 18, 0.72)), url('../img/table_felt.jpg');
+    background-size: cover;
+    background-position: center;
 }
 
 /* Patterns from https://codepen.io/andrewdavid11/pen/ycqrz/ */
