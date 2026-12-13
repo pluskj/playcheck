@@ -305,7 +305,7 @@ export function FreeCellGame() {
   return (
     <div
       ref={rootRef}
-      className="overflow-hidden rounded-3xl border border-emerald-700/60 shadow-2xl"
+      className="flex flex-col justify-between overflow-hidden rounded-3xl border border-emerald-700/60 shadow-2xl"
       style={{
         backgroundImage:
           "radial-gradient(ellipse at 50% 35%, rgba(28,138,82,0.22), rgba(4,30,18,0.68)), url('/games/freecell/img/table_felt.jpg')",
@@ -338,7 +338,7 @@ export function FreeCellGame() {
         </div>
       </div>
 
-      <div className="p-3 sm:p-6 space-y-6">
+      <div className="mx-auto w-full max-w-5xl flex-1 overflow-y-auto p-3 sm:p-6 pb-10 space-y-6">
         {won && (
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-500/25 p-4 text-amber-100 font-bold">
             <Trophy className="h-5 w-5 text-amber-300" />
