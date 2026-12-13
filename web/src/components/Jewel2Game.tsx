@@ -28,6 +28,13 @@ interface FloatingScore {
   combo: number;
 }
 
+interface SwapAnim {
+  r1: number;
+  c1: number;
+  r2: number;
+  c2: number;
+}
+
 const GEM_COLORS = ["#ff3b6b", "#2986ff", "#1fe066", "#ffd629", "#d946ef"];
 
 function useSoundEffects(muted: boolean) {
@@ -93,7 +100,7 @@ function GemSvg({ type, size = "100%" }: { type: number; size?: string | number 
   switch (type) {
     case 0: // Ruby Octagon
       return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className="drop-shadow-[0_4px_8px_rgba(255,40,90,0.55)]">
+        <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(255,40,90,0.55)]">
           <defs>
             <linearGradient id="rubyA" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#ff8ca8" />
@@ -114,7 +121,7 @@ function GemSvg({ type, size = "100%" }: { type: number; size?: string | number 
       );
     case 1: // Sapphire Hexagon
       return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className="drop-shadow-[0_4px_8px_rgba(37,130,255,0.55)]">
+        <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(37,130,255,0.55)]">
           <defs>
             <linearGradient id="saphA" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#8fd3ff" />
@@ -131,7 +138,7 @@ function GemSvg({ type, size = "100%" }: { type: number; size?: string | number 
       );
     case 2: // Emerald Diamond
       return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className="drop-shadow-[0_4px_8px_rgba(16,220,96,0.55)]">
+        <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(16,220,96,0.55)]">
           <defs>
             <linearGradient id="emerA" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#9effb8" />
@@ -148,7 +155,7 @@ function GemSvg({ type, size = "100%" }: { type: number; size?: string | number 
       );
     case 3: // Topaz Cushion
       return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className="drop-shadow-[0_4px_8px_rgba(255,204,20,0.55)]">
+        <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(255,204,20,0.55)]">
           <defs>
             <linearGradient id="topazA" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#fff7a8" />
@@ -164,7 +171,7 @@ function GemSvg({ type, size = "100%" }: { type: number; size?: string | number 
       );
     default: // Amethyst Prism
       return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className="drop-shadow-[0_4px_8px_rgba(217,70,239,0.6)]">
+        <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(217,70,239,0.6)]">
           <defs>
             <linearGradient id="ameA" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#f8b4ff" />
@@ -256,13 +263,18 @@ export function Jewel2Game() {
   const [selected, setSelected] = useState<[number, number] | null>(null);
   const [hintCells, setHintCells] = useState<Set<string>>(new Set());
   const [popping, setPopping] = useState<Set<string>>(new Set());
+  const [dropping, setDropping] = useState<Set<string>>(new Set());
+  const [swapAnim, setSwapAnim] = useState<SwapAnim | null>(null);
   const [score, setScore] = useState(0);
   const [level, setLevel] = useState(1);
-  const [goals, setGoals] = useState<[number, number, number]>([0, 0, 0]); // Ruby(0), Sapphire(1), Amethyst(4)
+  const [goals, setGoals] = useState<[number, number, number]>([0, 0, 0]);
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [floats, setFloats] = useState<FloatingScore[]>([]);
   const floatIdRef = useRef(1);
+
+  // Drag tracking
+  const dragRef = useRef<{ r: number; c: number; x: number; y: number; triggered: boolean } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
@@ -281,10 +293,7 @@ export function Jewel2Game() {
 
     let raf = 0;
     const loop = () => {
-      const w = canvas.width;
-      const h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
-
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       const list = particlesRef.current;
       for (let i = list.length - 1; i >= 0; i--) {
         const p = list[i];
@@ -333,7 +342,6 @@ export function Jewel2Game() {
       const gemType = currentBoard[r]?.[c] ?? 0;
       const color = GEM_COLORS[gemType] ?? "#ffffff";
 
-      // Sparkle burst
       for (let i = 0; i < 10; i++) {
         const angle = (Math.PI * 2 * i) / 10 + Math.random() * 0.4;
         const speed = 1.6 + Math.random() * 3.4;
@@ -349,7 +357,6 @@ export function Jewel2Game() {
         });
       }
 
-      // Starlight trail flying toward top-left goal HUD
       for (let i = 0; i < 4; i++) {
         particlesRef.current.push({
           x: cx + (Math.random() - 0.5) * 16,
@@ -383,7 +390,6 @@ export function Jewel2Game() {
         spawnBurst(matches, cur);
         setPopping(new Set(matches));
 
-        // Count goals & points
         let g0 = 0;
         let g1 = 0;
         let g4 = 0;
@@ -425,9 +431,10 @@ export function Jewel2Game() {
           Math.min(goalTarget, c + g4),
         ]);
 
-        await new Promise((res) => setTimeout(res, 210));
+        await new Promise((res) => setTimeout(res, 220));
 
-        // Remove & drop
+        // Remove & drop with drop-animation tracking
+        const droppedSet = new Set<string>();
         matches.forEach((key) => {
           const [r, c] = key.split(",").map(Number);
           cur[r][c] = -1;
@@ -436,18 +443,22 @@ export function Jewel2Game() {
           let write = SIZE - 1;
           for (let r = SIZE - 1; r >= 0; r--) {
             if (cur[r][c] !== -1) {
+              if (write !== r) droppedSet.add(`${write},${c}`);
               cur[write][c] = cur[r][c];
               write--;
             }
           }
           for (let r = write; r >= 0; r--) {
             cur[r][c] = Math.floor(Math.random() * GEM_COUNT);
+            droppedSet.add(`${r},${c}`);
           }
         }
 
         setPopping(new Set());
+        setDropping(droppedSet);
         setBoard(cur.map((r) => [...r]));
-        await new Promise((res) => setTimeout(res, 150));
+        await new Promise((res) => setTimeout(res, 260));
+        setDropping(new Set());
       }
 
       setBusy(false);
@@ -455,45 +466,88 @@ export function Jewel2Game() {
     [goalTarget, sfx, spawnBurst]
   );
 
-  const handleCellClick = async (r: number, c: number) => {
-    if (busy) return;
-    setHintCells(new Set());
+  const attemptSwap = useCallback(
+    async (r1: number, c1: number, r2: number, c2: number) => {
+      if (busy) return;
+      if (r2 < 0 || r2 >= SIZE || c2 < 0 || c2 >= SIZE) return;
+      if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
 
+      setBusy(true);
+      setSelected(null);
+      setHintCells(new Set());
+      sfx.swap();
+
+      // Slide animation
+      setSwapAnim({ r1, c1, r2, c2 });
+      await new Promise((res) => setTimeout(res, 165));
+
+      const swapped = board.map((row) => [...row]);
+      [swapped[r1][c1], swapped[r2][c2]] = [swapped[r2][c2], swapped[r1][c1]];
+
+      if (findMatches(swapped).size === 0) {
+        // Invalid swap: smoothly slide back!
+        sfx.invalid();
+        setSwapAnim(null);
+        await new Promise((res) => setTimeout(res, 165));
+        setBusy(false);
+        return;
+      }
+
+      setSwapAnim(null);
+      setBoard(swapped);
+      await resolveCascades(swapped);
+    },
+    [board, busy, resolveCascades, sfx]
+  );
+
+  const handlePointerDown = (r: number, c: number, e: React.PointerEvent) => {
+    if (busy) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { r, c, x: e.clientX, y: e.clientY, triggered: false };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    const d = dragRef.current;
+    if (!d || d.triggered || busy) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    const threshold = 18;
+    if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
+
+    d.triggered = true;
+    let nr = d.r;
+    let nc = d.c;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      nc += dx > 0 ? 1 : -1;
+    } else {
+      nr += dy > 0 ? 1 : -1;
+    }
+    attemptSwap(d.r, d.c, nr, nc);
+  };
+
+  const handlePointerUp = (r: number, c: number) => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (!d || d.triggered || busy) return;
+
+    // Fallback: click-to-select / click-adjacent-to-swap
+    setHintCells(new Set());
     if (!selected) {
       sfx.select();
       setSelected([r, c]);
       return;
     }
-
     const [sr, sc] = selected;
     if (sr === r && sc === c) {
       setSelected(null);
       return;
     }
-
-    const isAdjacent = Math.abs(sr - r) + Math.abs(sc - c) === 1;
-    if (!isAdjacent) {
+    if (Math.abs(sr - r) + Math.abs(sc - c) === 1) {
+      attemptSwap(sr, sc, r, c);
+    } else {
       sfx.select();
       setSelected([r, c]);
-      return;
     }
-
-    setSelected(null);
-    sfx.swap();
-    const swapped = board.map((row) => [...row]);
-    [swapped[sr][sc], swapped[r][c]] = [swapped[r][c], swapped[sr][sc]];
-    setBoard(swapped);
-
-    if (findMatches(swapped).size === 0) {
-      setBusy(true);
-      await new Promise((res) => setTimeout(res, 160));
-      sfx.invalid();
-      setBoard(board);
-      setBusy(false);
-      return;
-    }
-
-    await resolveCascades(swapped);
   };
 
   const handleHint = () => {
@@ -510,14 +564,42 @@ export function Jewel2Game() {
     setSelected(null);
     setHintCells(new Set());
     setPopping(new Set());
+    setDropping(new Set());
+    setSwapAnim(null);
     setScore(0);
     setLevel(1);
     setGoals([0, 0, 0]);
     sfx.levelUp();
   };
 
+  const getSwapTransform = (r: number, c: number) => {
+    if (!swapAnim) return undefined;
+    if (swapAnim.r1 === r && swapAnim.c1 === c) {
+      return `translate(${(swapAnim.c2 - swapAnim.c1) * 108}%, ${(swapAnim.r2 - swapAnim.r1) * 108}%)`;
+    }
+    if (swapAnim.r2 === r && swapAnim.c2 === c) {
+      return `translate(${(swapAnim.c1 - swapAnim.c2) * 108}%, ${(swapAnim.r1 - swapAnim.r2) * 108}%)`;
+    }
+    return undefined;
+  };
+
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-indigo-400/30 bg-[radial-gradient(ellipse_at_top,#2a1668_0%,#120a33_55%,#09051c_100%)] p-4 sm:p-6 shadow-[0_24px_70px_rgba(12,6,48,0.85)]">
+    <div className="relative overflow-hidden rounded-3xl border border-indigo-400/30 bg-[radial-gradient(ellipse_at_top,#2a1668_0%,#120a33_55%,#09051c_100%)] p-4 sm:p-6 shadow-[0_24px_70px_rgba(12,6,48,0.85)] select-none">
+      <style>{`
+        @keyframes jewelDrop {
+          0% { transform: translateY(-65%); opacity: 0.4; }
+          75% { transform: translateY(6%); opacity: 1; }
+          100% { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes floatScoreUp {
+          0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0; }
+          20% { transform: translate(-50%, -80%) scale(1.15); opacity: 1; }
+          100% { transform: translate(-50%, -180%) scale(1); opacity: 0; }
+        }
+        .animate-jewel-drop { animation: jewelDrop 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+        .animate-score-up { animation: floatScoreUp 0.85s ease-out forwards; }
+      `}</style>
+
       {/* Subtle Starfield */}
       <div
         className="pointer-events-none absolute inset-0 opacity-45"
@@ -593,6 +675,9 @@ export function Jewel2Game() {
               {muted ? "음소거" : "사운드"}
             </button>
           </div>
+          <p className="text-center text-[11px] text-violet-300/80">
+            보석을 드래그하거나 클릭해 교환하세요
+          </p>
         </div>
 
         {/* Right Board Area */}
@@ -612,7 +697,7 @@ export function Jewel2Game() {
           </div>
 
           {/* 8x8 Jewel Board + Canvas Particle Overlay */}
-          <div className="relative w-full max-w-[520px] aspect-square rounded-3xl border-2 border-violet-400/50 bg-[#170d47]/90 p-2.5 shadow-[0_0_40px_rgba(124,58,237,0.45),inset_0_0_24px_rgba(15,10,50,0.9)]">
+          <div className="relative w-full max-w-[520px] aspect-square rounded-3xl border-2 border-violet-400/50 bg-[#170d47]/90 p-2.5 shadow-[0_0_40px_rgba(124,58,237,0.45),inset_0_0_24px_rgba(15,10,50,0.9)] touch-none">
             <div className="grid h-full w-full grid-cols-8 grid-rows-8 gap-1">
               {board.map((row, r) =>
                 row.map((gem, c) => {
@@ -620,18 +705,25 @@ export function Jewel2Game() {
                   const isSel = selected?.[0] === r && selected?.[1] === c;
                   const isHint = hintCells.has(key);
                   const isPop = popping.has(key);
+                  const isDrop = dropping.has(key);
+                  const swapTransform = getSwapTransform(r, c);
                   return (
                     <button
                       key={key}
                       type="button"
-                      onClick={() => handleCellClick(r, c)}
-                      className={`relative flex items-center justify-center rounded-xl p-1 transition-all duration-150 ${
+                      onPointerDown={(e) => handlePointerDown(r, c, e)}
+                      onPointerMove={handlePointerMove}
+                      onPointerUp={() => handlePointerUp(r, c)}
+                      style={{ transform: swapTransform }}
+                      className={`relative flex items-center justify-center rounded-xl p-1 cursor-grab active:cursor-grabbing transition-all duration-150 ${
                         isSel
                           ? "bg-violet-400/35 ring-2 ring-amber-300 scale-110 z-10 shadow-[0_0_18px_rgba(251,191,36,0.7)]"
                           : isHint
                           ? "bg-cyan-400/25 ring-2 ring-cyan-300 animate-pulse"
                           : "bg-indigo-950/45 hover:bg-violet-800/40"
-                      } ${isPop ? "scale-125 opacity-0" : "scale-100 opacity-100"}`}
+                      } ${isPop ? "scale-125 opacity-0 duration-200" : "opacity-100"} ${
+                        isDrop ? "animate-jewel-drop" : ""
+                      }`}
                     >
                       <GemSvg type={gem} />
                     </button>
@@ -652,7 +744,7 @@ export function Jewel2Game() {
             {floats.map((f) => (
               <div
                 key={f.id}
-                className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 font-black tracking-tight text-amber-200 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] animate-bounce"
+                className="pointer-events-none absolute z-20 font-black tracking-tight text-amber-200 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] animate-score-up"
                 style={{
                   left: `${((f.c + 0.5) / SIZE) * 100}%`,
                   top: `${((f.r + 0.5) / SIZE) * 100}%`,
