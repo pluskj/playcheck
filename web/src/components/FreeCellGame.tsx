@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { RotateCcw, Trophy } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { RotateCcw, Trophy, Undo2, Volume2, VolumeX } from "lucide-react";
 import { Card, Suit, createDeck, isRed } from "@/lib/cards";
 import { CardView } from "./CardView";
 
@@ -24,15 +24,51 @@ function initFreeCell(): FreeCellState {
   };
 }
 
+function playCardSfx(muted: boolean, type: "pick" | "place" | "win", ctxRef: React.MutableRefObject<AudioContext | null>) {
+  if (muted || typeof window === "undefined") return;
+  try {
+    if (!ctxRef.current) {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      ctxRef.current = new AC();
+    }
+    const ctx = ctxRef.current;
+    if (ctx.state === "suspended") ctx.resume();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type === "win" ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(type === "pick" ? 420 : type === "place" ? 280 : 660, ctx.currentTime);
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (type === "win" ? 0.3 : 0.07));
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + (type === "win" ? 0.3 : 0.07));
+  } catch {
+    // ignore
+  }
+}
+
 export function FreeCellGame() {
   const [state, setState] = useState<FreeCellState>(() => initFreeCell());
+  const [history, setHistory] = useState<FreeCellState[]>([]);
   const [sel, setSel] = useState<{ from: "free" | "col"; index: number } | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const audioCtxRef = useRef<AudioContext | null>(null);
 
   const won =
     state.foundations.S.length === 13 &&
     state.foundations.H.length === 13 &&
     state.foundations.D.length === 13 &&
     state.foundations.C.length === 13;
+
+  useEffect(() => {
+    if (won) return;
+    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [won]);
+
+  const timeStr = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
   const getSelectedCard = (): Card | null => {
     if (!sel) return null;
@@ -54,8 +90,15 @@ export function FreeCellGame() {
     };
   };
 
+  const pushState = (next: FreeCellState) => {
+    setHistory((h) => [...h.slice(-20), state]);
+    setState(next);
+    playCardSfx(muted, "place", audioCtxRef);
+  };
+
   const moveToFreeCell = (cellIdx: number) => {
     if (state.freeCells[cellIdx]) {
+      playCardSfx(muted, "pick", audioCtxRef);
       setSel(
         sel?.from === "free" && sel.index === cellIdx ? null : { from: "free", index: cellIdx }
       );
@@ -63,12 +106,10 @@ export function FreeCellGame() {
     }
     const card = getSelectedCard();
     if (!card) return;
-    setState((prev) => {
-      const cleaned = removeSelectedFromSource(prev);
-      const nextFree = [...cleaned.freeCells];
-      nextFree[cellIdx] = card;
-      return { ...cleaned, freeCells: nextFree, moves: prev.moves + 1 };
-    });
+    const cleaned = removeSelectedFromSource(state);
+    const nextFree = [...cleaned.freeCells];
+    nextFree[cellIdx] = card;
+    pushState({ ...cleaned, freeCells: nextFree, moves: state.moves + 1 });
     setSel(null);
   };
 
@@ -80,20 +121,21 @@ export function FreeCellGame() {
     const valid = (!top && card.rank === 1) || (!!top && top.rank + 1 === card.rank);
     if (!valid) return;
 
-    setState((prev) => {
-      const cleaned = removeSelectedFromSource(prev);
-      return {
-        ...cleaned,
-        foundations: { ...cleaned.foundations, [suit]: [...cleaned.foundations[suit], card] },
-        moves: prev.moves + 1,
-      };
+    const cleaned = removeSelectedFromSource(state);
+    pushState({
+      ...cleaned,
+      foundations: { ...cleaned.foundations, [suit]: [...cleaned.foundations[suit], card] },
+      moves: state.moves + 1,
     });
     setSel(null);
   };
 
   const handleColClick = (colIdx: number) => {
     if (!sel) {
-      if (state.columns[colIdx].length > 0) setSel({ from: "col", index: colIdx });
+      if (state.columns[colIdx].length > 0) {
+        playCardSfx(muted, "pick", audioCtxRef);
+        setSel({ from: "col", index: colIdx });
+      }
       return;
     }
     if (sel.from === "col" && sel.index === colIdx) {
@@ -114,112 +156,145 @@ export function FreeCellGame() {
       setSel(null);
       return;
     }
-    setState((prev) => {
-      const cleaned = removeSelectedFromSource(prev);
-      return {
-        ...cleaned,
-        columns: cleaned.columns.map((c, i) => (i === colIdx ? [...c, card] : c)),
-        moves: prev.moves + 1,
-      };
+    const cleaned = removeSelectedFromSource(state);
+    pushState({
+      ...cleaned,
+      columns: cleaned.columns.map((c, i) => (i === colIdx ? [...c, card] : c)),
+      moves: state.moves + 1,
     });
     setSel(null);
   };
 
+  const undo = () => {
+    if (history.length === 0) return;
+    const prev = history[history.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setState(prev);
+    setSel(null);
+  };
+
+  const reset = () => {
+    setSel(null);
+    setHistory([]);
+    setSeconds(0);
+    setState(initFreeCell());
+  };
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/5 px-4 py-3 text-sm">
-        <div className="font-bold text-white">FreeCell (프리셀) · 이동 {state.moves}회</div>
-        <button
-          type="button"
-          onClick={() => {
-            setSel(null);
-            setState(initFreeCell());
-          }}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-500"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          새 게임
-        </button>
-      </div>
-
-      {won && (
-        <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/20 p-4 text-emerald-200 font-bold">
-          <Trophy className="h-5 w-5 text-amber-400" />
-          축하합니다! FreeCell을 클리어했습니다!
+    <div className="overflow-hidden rounded-3xl border border-emerald-700/50 bg-[radial-gradient(ellipse_at_center,_#1f7a44_0%,_#115e32_60%,_#0a3d20_100%)] shadow-2xl">
+      {/* Top Microsoft-style HUD */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-black/40 px-5 py-3 text-xs sm:text-sm font-bold text-white backdrop-blur-xs">
+        <div className="flex items-center gap-3">
+          <span className="rounded-full bg-rose-500/20 border border-rose-400/40 px-2.5 py-0.5 text-rose-200">
+            FreeCell
+          </span>
+          <span className="text-emerald-200">이동 {state.moves}회</span>
         </div>
-      )}
-
-      {/* Top Row: 4 FreeCells + 4 Foundations */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-rose-950/40 border border-white/10 p-4">
-        <div className="flex gap-2">
-          {state.freeCells.map((card, i) =>
-            card ? (
-              <CardView
-                key={card.id}
-                card={card}
-                small
-                selected={sel?.from === "free" && sel.index === i}
-                onClick={() => moveToFreeCell(i)}
-              />
-            ) : (
-              <button
-                key={i}
-                type="button"
-                onClick={() => moveToFreeCell(i)}
-                className="flex h-16 w-11 items-center justify-center rounded-lg border-2 border-dashed border-white/20 bg-white/5 text-[10px] text-white/40 hover:border-amber-400"
-              >
-                FREE
-              </button>
-            )
-          )}
-        </div>
-
-        <div className="flex gap-2">
-          {(["S", "H", "D", "C"] as Suit[]).map((suit) => {
-            const pile = state.foundations[suit];
-            const top = pile[pile.length - 1];
-            return top ? (
-              <CardView key={suit} card={top} small onClick={() => moveToFoundation(suit)} />
-            ) : (
-              <button
-                key={suit}
-                type="button"
-                onClick={() => moveToFoundation(suit)}
-                className="flex h-16 w-11 items-center justify-center rounded-lg border-2 border-dashed border-white/20 bg-white/5 text-lg text-white/40 hover:border-amber-400"
-              >
-                {suit === "S" ? "♠" : suit === "H" ? "♥" : suit === "D" ? "♦" : "♣"}
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-4">
+          <span className="font-mono text-white/90">{timeStr}</span>
+          <button type="button" onClick={() => setMuted((m) => !m)} className="text-white/80 hover:text-white">
+            {muted ? <VolumeX className="h-4 w-4 text-rose-300" /> : <Volume2 className="h-4 w-4 text-emerald-300" />}
+          </button>
         </div>
       </div>
 
-      {/* 8 Columns */}
-      <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 rounded-2xl bg-rose-950/40 border border-white/10 p-3 min-h-[340px]">
-        {state.columns.map((col, ci) => (
-          <div key={ci} className="flex flex-col items-center">
-            {col.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => handleColClick(ci)}
-                className="h-16 w-11 rounded-lg border-2 border-dashed border-white/15 bg-white/5 text-[10px] text-white/30"
-              >
-                빈칸
-              </button>
-            ) : (
-              col.map((card, idx) => (
-                <div key={card.id} style={{ marginTop: idx === 0 ? 0 : -44 }}>
-                  <CardView
-                    card={card}
-                    small
-                    selected={sel?.from === "col" && sel.index === ci && idx === col.length - 1}
-                    onClick={() => handleColClick(ci)}
-                  />
-                </div>
-              ))
+      <div className="p-3 sm:p-6 space-y-6">
+        {won && (
+          <div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-500/25 p-4 text-amber-100 font-bold">
+            <Trophy className="h-5 w-5 text-amber-300" />
+            축하합니다! FreeCell을 {timeStr} ({state.moves}회) 만에 클리어했습니다!
+          </div>
+        )}
+
+        {/* Top Row: 4 FreeCells + 4 Foundations */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex gap-1.5 sm:gap-2.5">
+            {state.freeCells.map((card, i) =>
+              card ? (
+                <CardView
+                  key={card.id}
+                  card={card}
+                  small
+                  selected={sel?.from === "free" && sel.index === i}
+                  onClick={() => moveToFreeCell(i)}
+                />
+              ) : (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => moveToFreeCell(i)}
+                  className="flex h-16 w-11 sm:h-20 sm:w-14 items-center justify-center rounded-xl border-2 border-emerald-300/30 bg-black/15 text-[10px] font-bold text-emerald-200/50 hover:border-amber-300"
+                >
+                  FREE
+                </button>
+              )
             )}
           </div>
-        ))}
+
+          <div className="flex gap-1.5 sm:gap-2.5">
+            {(["S", "H", "D", "C"] as Suit[]).map((suit) => {
+              const pile = state.foundations[suit];
+              const top = pile[pile.length - 1];
+              return top ? (
+                <CardView key={suit} card={top} small onClick={() => moveToFoundation(suit)} />
+              ) : (
+                <button
+                  key={suit}
+                  type="button"
+                  onClick={() => moveToFoundation(suit)}
+                  className="flex h-16 w-11 sm:h-20 sm:w-14 items-center justify-center rounded-xl border-2 border-emerald-300/30 bg-black/15 text-2xl text-emerald-200/40 hover:border-amber-300"
+                >
+                  {suit === "S" ? "♠" : suit === "H" ? "♥" : suit === "D" ? "♦" : "♣"}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 8 Columns */}
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 min-h-[360px]">
+          {state.columns.map((col, ci) => (
+            <div key={ci} className="flex flex-col items-center">
+              {col.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => handleColClick(ci)}
+                  className="h-16 w-11 sm:h-20 sm:w-14 rounded-xl border-2 border-dashed border-emerald-300/25 bg-black/10 text-[10px] text-emerald-200/40"
+                >
+                  빈칸
+                </button>
+              ) : (
+                col.map((card, idx) => (
+                  <div key={card.id} style={{ marginTop: idx === 0 ? 0 : -50 }}>
+                    <CardView
+                      card={card}
+                      small
+                      selected={sel?.from === "col" && sel.index === ci && idx === col.length - 1}
+                      onClick={() => handleColClick(ci)}
+                    />
+                  </div>
+                ))
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Bottom Microsoft-style Toolbar */}
+      <div className="flex items-center justify-center gap-6 bg-black/45 px-5 py-3 text-xs font-bold text-slate-200">
+        <button type="button" onClick={reset} className="flex flex-col items-center gap-1 hover:text-white">
+          <RotateCcw className="h-4 w-4 text-sky-400" />
+          신규
+        </button>
+        <button
+          type="button"
+          onClick={undo}
+          disabled={history.length === 0}
+          className="flex flex-col items-center gap-1 hover:text-white disabled:opacity-40"
+        >
+          <Undo2 className="h-4 w-4 text-amber-400" />
+          실행 취소
+        </button>
       </div>
     </div>
   );
