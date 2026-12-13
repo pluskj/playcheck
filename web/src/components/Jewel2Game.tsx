@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Lightbulb, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from "lucide-react";
+import { Lightbulb, Maximize2, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from "lucide-react";
 
 const SIZE = 8;
 const BONUS_THRESHOLD = 8; // 8 gems cleared of a color -> 1 Bonus Jewel in tray
@@ -529,9 +529,17 @@ export function Jewel2Game() {
   const queuedSwapRef = useRef<[number, number, number, number] | null>(null);
   const busyRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const shockwavesRef = useRef<Shockwave[]>([]);
   const sfx = useSoundEffects(muted);
+
+  const toggleFullscreen = () => {
+    const el = rootRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else el.requestFullscreen().catch(() => {});
+  };
 
   useEffect(() => {
     busyRef.current = busy;
@@ -1230,7 +1238,10 @@ export function Jewel2Game() {
   };
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-indigo-400/30 bg-[radial-gradient(ellipse_at_top,#2a1668_0%,#120a33_55%,#09051c_100%)] p-4 sm:p-6 shadow-[0_24px_70px_rgba(12,6,48,0.85)] select-none">
+    <div
+      ref={rootRef}
+      className="relative overflow-hidden rounded-3xl border border-indigo-400/30 bg-[radial-gradient(ellipse_at_top,#2a1668_0%,#120a33_55%,#09051c_100%)] p-4 sm:p-6 shadow-[0_24px_70px_rgba(12,6,48,0.85)] select-none"
+    >
       <style>{`
         @keyframes jewelDrop {
           0% { transform: translateY(-75%); opacity: 0.35; }
@@ -1340,11 +1351,11 @@ export function Jewel2Game() {
           </div>
 
           {/* Action Buttons */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-1.5">
             <button
               type="button"
               onClick={handleNewGame}
-              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-violet-400/30 bg-violet-900/50 py-2.5 text-[11px] font-bold text-white hover:bg-violet-800/70 transition"
+              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-violet-400/30 bg-violet-900/50 py-2.5 text-[10px] font-bold text-white hover:bg-violet-800/70 transition"
             >
               <RotateCcw className="h-4 w-4 text-cyan-300" />
               새 게임
@@ -1352,7 +1363,7 @@ export function Jewel2Game() {
             <button
               type="button"
               onClick={handleHint}
-              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-violet-400/30 bg-violet-900/50 py-2.5 text-[11px] font-bold text-white hover:bg-violet-800/70 transition"
+              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-violet-400/30 bg-violet-900/50 py-2.5 text-[10px] font-bold text-white hover:bg-violet-800/70 transition"
             >
               <Lightbulb className="h-4 w-4 text-amber-300" />
               힌트
@@ -1360,10 +1371,18 @@ export function Jewel2Game() {
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-violet-400/30 bg-violet-900/50 py-2.5 text-[11px] font-bold text-white hover:bg-violet-800/70 transition"
+              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-violet-400/30 bg-violet-900/50 py-2.5 text-[10px] font-bold text-white hover:bg-violet-800/70 transition"
             >
               {muted ? <VolumeX className="h-4 w-4 text-rose-300" /> : <Volume2 className="h-4 w-4 text-emerald-300" />}
               {muted ? "음소거" : "사운드"}
+            </button>
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-violet-400/30 bg-violet-900/50 py-2.5 text-[10px] font-bold text-white hover:bg-violet-800/70 transition"
+            >
+              <Maximize2 className="h-4 w-4 text-violet-200" />
+              전체화면
             </button>
           </div>
         </div>

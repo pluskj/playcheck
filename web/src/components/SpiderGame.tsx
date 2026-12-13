@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Lightbulb, RotateCcw, Trophy, Undo2, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, Lightbulb, Maximize2, RotateCcw, Trophy, Undo2, Volume2, VolumeX } from "lucide-react";
 import { Card, createDeck } from "@/lib/cards";
 import { CardView } from "./CardView";
 
@@ -72,6 +72,14 @@ export function SpiderGame() {
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  const toggleFullscreen = () => {
+    const el = rootRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else el.requestFullscreen().catch(() => {});
+  };
 
   const won = state.completedSets >= 8;
 
@@ -269,6 +277,7 @@ export function SpiderGame() {
 
   return (
     <div
+      ref={rootRef}
       className="overflow-hidden rounded-3xl border border-emerald-700/60 shadow-2xl"
       style={{
         backgroundImage:
@@ -287,8 +296,17 @@ export function SpiderGame() {
         </div>
         <div className="flex items-center gap-4">
           <span className="font-mono text-white/90">{timeStr}</span>
-          <button type="button" onClick={() => setMuted((m) => !m)} className="text-white/80 hover:text-white">
+          <button type="button" onClick={() => setMuted((m) => !m)} className="text-white/80 hover:text-white" title="사운드">
             {muted ? <VolumeX className="h-4 w-4 text-rose-300" /> : <Volume2 className="h-4 w-4 text-emerald-300" />}
+          </button>
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-xs text-white hover:bg-white/20 transition"
+            title="전체 화면"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">전체 화면</span>
           </button>
         </div>
       </div>
