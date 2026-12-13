@@ -33,28 +33,28 @@ const FEATURED_GAMES = [
 
 const ARCADE_SET = [
   {
-    slug: "2048",
-    name: "2048",
-    kr: "숫자 합치기",
-    desc: "같은 숫자를 밀어 2048 타일을 만드는 클래식 두뇌게임",
-    gradient: "from-amber-500 to-orange-700",
-    emoji: "🔢",
-  },
-  {
-    slug: "wordle",
-    name: "Wordle KR",
-    kr: "한국어 단어 퀴즈",
-    desc: "6번의 기회 안에 오늘의 3글자 단어를 추리하는 데일리 퀴즈",
+    slug: "sudoku",
+    name: "Sudoku 9×9",
+    kr: "스도쿠",
+    desc: "초급·중급·고급 난이도로 즐기는 정통 9×9 논리 숫자 퍼즐",
     gradient: "from-emerald-500 to-teal-800",
-    emoji: "🔤",
+    emoji: "🧩",
   },
   {
-    slug: "reaction",
-    name: "Reaction & Memory",
-    kr: "반응속도 · 기억력",
-    desc: "내 반사신경(ms)과 숫자 기억력 한계를 측정하고 친구와 기록 대결",
-    gradient: "from-pink-500 to-rose-800",
-    emoji: "⚡",
+    slug: "spot",
+    name: "Spot the Difference",
+    kr: "틀린그림 찾기",
+    desc: "두 그림을 비교해 숨은 5곳의 다른 점을 찾아내는 관찰력 게임",
+    gradient: "from-sky-500 to-indigo-800",
+    emoji: "🔍",
+  },
+  {
+    slug: "quiz",
+    name: "사자성어 · 속담 퀴즈",
+    kr: "상식 · 어휘력 퀴즈",
+    desc: "풀이 해설과 함께 사자성어와 한국어 속담을 재미있게 익히는 지식 퀴즈",
+    gradient: "from-violet-500 to-fuchsia-800",
+    emoji: "📚",
   },
 ];
 

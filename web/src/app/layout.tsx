@@ -57,9 +57,9 @@ export default function RootLayout({
               <Link href="/spider/" className="shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">스파이더</Link>
               <Link href="/freecell/" className="shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">프리셀</Link>
               <Link href="/jewel/" className="shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">쥬얼리2</Link>
-              <Link href="/2048/" className="shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">2048</Link>
-              <Link href="/wordle/" className="hidden md:inline-block shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">단어퀴즈</Link>
-              <Link href="/reaction/" className="hidden md:inline-block shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">반응속도</Link>
+              <Link href="/sudoku/" className="shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">스도쿠</Link>
+              <Link href="/spot/" className="hidden md:inline-block shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">틀린그림</Link>
+              <Link href="/quiz/" className="hidden md:inline-block shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">속담·사자성어</Link>
             </nav>
           </div>
         </header>
