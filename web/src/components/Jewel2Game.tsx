@@ -6,7 +6,7 @@ import { Lightbulb, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from "lucide
 const SIZE = 8;
 const BONUS_THRESHOLD = 8; // 8 gems cleared of a color -> 1 Bonus Jewel in tray
 
-type SpecialType = "none" | "bomb" | "color";
+type SpecialType = "none" | "bomb" | "cross" | "color";
 
 interface Cell {
   id: number;
@@ -354,6 +354,20 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
     }
   })();
 
+  if (cell.special === "cross") {
+    return (
+      <div className="relative h-full w-full flex items-center justify-center">
+        {baseSvg}
+        <span className="pointer-events-none absolute inset-0 rounded-xl ring-2 ring-cyan-300 shadow-[0_0_16px_rgba(34,211,238,0.95)] animate-pulse" />
+        <span className="pointer-events-none absolute inset-x-1 top-1/2 h-0.5 -translate-y-1/2 bg-white/90 shadow-[0_0_8px_#fff]" />
+        <span className="pointer-events-none absolute inset-y-1 left-1/2 w-0.5 -translate-x-1/2 bg-white/90 shadow-[0_0_8px_#fff]" />
+        <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-cyan-300 text-[9px] font-black text-slate-950 shadow">
+          ✚
+        </span>
+      </div>
+    );
+  }
+
   if (cell.special === "bomb") {
     return (
       <div className="relative h-full w-full flex items-center justify-center">
@@ -458,18 +472,24 @@ function findHintMove(b: Board): [number, number, number, number] | null {
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
       const a = b[r][c];
-      if (!a) continue;
       for (const [dr, dc] of dirs) {
         const nr = r + dr;
         const nc = c + dc;
         if (nr >= SIZE || nc >= SIZE) continue;
         const d = b[nr][nc];
-        if (!d) continue;
-        if (a.stone && d.stone) continue;
-        if ((a.special === "color" && !d.stone) || (d.special === "color" && !a.stone)) {
-          return [r, c, nr, nc];
+        if (!a && !d) continue;
+        if (a?.stone && d?.stone) continue;
+        if (a && d) {
+          if ((a.special === "color" && !d.stone) || (d.special === "color" && !a.stone)) {
+            return [r, c, nr, nc];
+          }
+          if (
+            (a.special === "bomb" || a.special === "cross") &&
+            (d.special === "bomb" || d.special === "cross")
+          ) {
+            return [r, c, nr, nc];
+          }
         }
-        if (a.special === "bomb" && d.special === "bomb") return [r, c, nr, nc];
 
         const copy = b.map((row) => [...row]);
         [copy[r][c], copy[nr][nc]] = [copy[nr][nc], copy[r][c]];
@@ -848,7 +868,7 @@ export function Jewel2Game() {
           if (count >= 2 && !spawnedKeys.has(key)) {
             const [r, c] = key.split(",").map(Number);
             const t = cur[r]?.[c]?.type ?? 0;
-            spawns.push({ r, c, cell: makeGem(t, "bomb") });
+            spawns.push({ r, c, cell: makeGem(t, "cross") });
             spawnedKeys.add(key);
           }
         });
@@ -878,7 +898,7 @@ export function Jewel2Game() {
           }
         }
 
-        // Expand Bomb 3x3 explosions (destroys Stones!)
+        // Expand Bomb (3x3) and Cross (full row + full col) explosions (both destroy Stones!)
         const queue = Array.from(toClear);
         while (queue.length > 0) {
           const key = queue.shift()!;
@@ -896,6 +916,24 @@ export function Jewel2Game() {
                     toClear.add(nk);
                     queue.push(nk);
                   }
+                }
+              }
+            }
+          } else if (cell?.special === "cross") {
+            bombTriggered = true;
+            for (let i = 0; i < SIZE; i++) {
+              if (cur[r][i]) {
+                const rk = `${r},${i}`;
+                if (!toClear.has(rk)) {
+                  toClear.add(rk);
+                  queue.push(rk);
+                }
+              }
+              if (cur[i][c]) {
+                const ck = `${i},${c}`;
+                if (!toClear.has(ck)) {
+                  toClear.add(ck);
+                  queue.push(ck);
                 }
               }
             }
@@ -968,7 +1006,7 @@ export function Jewel2Game() {
 
       const a = board[r1][c1];
       const b = board[r2][c2];
-      if (!a || !b || (a.stone && b.stone)) {
+      if ((!a && !b) || (a?.stone && b?.stone)) {
         sfx.invalid();
         return;
       }
@@ -987,7 +1025,7 @@ export function Jewel2Game() {
       [swapped[r1][c1], swapped[r2][c2]] = [swapped[r2][c2], swapped[r1][c1]];
 
       // Color Blaster swapped with any non-stone gem
-      if ((a.special === "color" && !b.stone) || (b.special === "color" && !a.stone)) {
+      if (a && b && ((a.special === "color" && !b.stone) || (b.special === "color" && !a.stone))) {
         setSwapAnim(null);
         setBoard(swapped);
         sfx.colorBlast();
@@ -1007,8 +1045,13 @@ export function Jewel2Game() {
         return;
       }
 
-      // Bomb + Bomb -> 5x5 mega explosion
-      if (a.special === "bomb" && b.special === "bomb") {
+      // Bomb/Cross + Bomb/Cross -> 5x5 + full cross mega explosion
+      if (
+        a &&
+        b &&
+        (a.special === "bomb" || a.special === "cross") &&
+        (b.special === "bomb" || b.special === "cross")
+      ) {
         setSwapAnim(null);
         setBoard(swapped);
         sfx.bomb();
@@ -1021,6 +1064,10 @@ export function Jewel2Game() {
               cleared.add(`${nr},${nc}`);
             }
           }
+        }
+        for (let i = 0; i < SIZE; i++) {
+          if (swapped[r2][i]) cleared.add(`${r2},${i}`);
+          if (swapped[i][c2]) cleared.add(`${i},${c2}`);
         }
         await resolveBoard(swapped, cleared, [r2, c2], true);
         return;
@@ -1345,10 +1392,15 @@ export function Jewel2Game() {
 
           {/* 8x8 Jewel Board */}
           <div
-            className={`relative w-full max-w-[520px] aspect-square rounded-3xl border-2 bg-[#170d47]/90 p-2.5 shadow-[0_0_40px_rgba(124,58,237,0.45),inset_0_0_24px_rgba(15,10,50,0.9)] touch-none transition ${
-              activeBonusIdx !== null ? "border-amber-300 ring-2 ring-amber-400/50" : "border-violet-400/50"
+            className={`relative w-full max-w-[520px] aspect-square rounded-3xl border-2 bg-[radial-gradient(circle_at_50%_30%,#27166e_0%,#130a3b_75%,#0b0626_100%)] p-3 shadow-[0_0_55px_rgba(139,92,246,0.5),inset_0_0_28px_rgba(12,7,45,0.95)] touch-none transition ${
+              activeBonusIdx !== null ? "border-amber-300 ring-2 ring-amber-400/50" : "border-violet-300/50"
             } ${boardShake ? "animate-board-shake" : ""}`}
           >
+            {/* Ornate Corner Diamonds */}
+            <span className="pointer-events-none absolute -top-2 -left-2 h-4 w-4 rotate-45 rounded-xs border border-amber-200 bg-gradient-to-br from-cyan-300 to-indigo-500 shadow-[0_0_10px_#38bdf8]" />
+            <span className="pointer-events-none absolute -top-2 -right-2 h-4 w-4 rotate-45 rounded-xs border border-amber-200 bg-gradient-to-br from-cyan-300 to-indigo-500 shadow-[0_0_10px_#38bdf8]" />
+            <span className="pointer-events-none absolute -bottom-2 -left-2 h-4 w-4 rotate-45 rounded-xs border border-amber-200 bg-gradient-to-br from-fuchsia-300 to-purple-600 shadow-[0_0_10px_#e879f9]" />
+            <span className="pointer-events-none absolute -bottom-2 -right-2 h-4 w-4 rotate-45 rounded-xs border border-amber-200 bg-gradient-to-br from-fuchsia-300 to-purple-600 shadow-[0_0_10px_#e879f9]" />
             <div className="grid h-full w-full grid-cols-8 grid-rows-8 gap-1">
               {board.map((row, r) =>
                 row.map((cell, c) => {
@@ -1358,11 +1410,19 @@ export function Jewel2Game() {
                       <button
                         key={key}
                         type="button"
-                        onClick={() => activeBonusIdx !== null && handlePlaceBonus(r, c)}
-                        className={`rounded-xl ${
+                        onClick={() => {
+                          if (activeBonusIdx !== null) {
+                            handlePlaceBonus(r, c);
+                          } else if (selected && Math.abs(selected[0] - r) + Math.abs(selected[1] - c) === 1) {
+                            attemptSwap(selected[0], selected[1], r, c);
+                          }
+                        }}
+                        className={`rounded-xl transition ${
                           activeBonusIdx !== null
-                            ? "bg-amber-400/15 hover:bg-amber-400/30 cursor-pointer"
-                            : "bg-indigo-950/20"
+                            ? "bg-amber-400/15 hover:bg-amber-400/30 cursor-pointer ring-1 ring-amber-300/40"
+                            : selected && Math.abs(selected[0] - r) + Math.abs(selected[1] - c) === 1
+                            ? "bg-violet-400/20 hover:bg-violet-400/35 cursor-pointer ring-1 ring-violet-300/40"
+                            : "bg-indigo-950/25"
                         }`}
                       />
                     );
