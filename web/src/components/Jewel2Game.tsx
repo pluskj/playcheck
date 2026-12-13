@@ -1,13 +1,66 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Lightbulb, RotateCcw, Sparkles, Trophy } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Lightbulb, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from "lucide-react";
 
 const SIZE = 8;
+const GEM_COUNT = 5;
+
+function useSoundEffects(muted: boolean) {
+  const ctxRef = useRef<AudioContext | null>(null);
+
+  const getCtx = () => {
+    if (muted || typeof window === "undefined") return null;
+    if (!ctxRef.current) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      ctxRef.current = new AudioCtx();
+    }
+    if (ctxRef.current.state === "suspended") ctxRef.current.resume();
+    return ctxRef.current;
+  };
+
+  const playTone = (freq: number, dur: number, type: OscillatorType = "sine", vol = 0.18, delay = 0) => {
+    const ctx = getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  };
+
+  return {
+    playSelect: () => playTone(520, 0.06, "sine", 0.1),
+    playSwap: () => playTone(640, 0.08, "triangle", 0.12),
+    playInvalid: () => {
+      playTone(180, 0.1, "sawtooth", 0.1);
+      playTone(140, 0.12, "sawtooth", 0.1, 0.08);
+    },
+    playMatch: (chain: number) => {
+      const base = 523.25 * Math.pow(1.12, Math.min(chain - 1, 6));
+      playTone(base, 0.18, "sine", 0.2, 0);
+      playTone(base * 1.25, 0.22, "triangle", 0.18, 0.06);
+      playTone(base * 1.5, 0.28, "sine", 0.16, 0.12);
+    },
+    playLevelUp: () => {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) =>
+        playTone(f, 0.25, "triangle", 0.2, idx * 0.09)
+      );
+    },
+  };
+}
 
 function GemSvg({ type }: { type: number }) {
   switch (type) {
-    case 0: // Red Octagon Ruby
+    case 0:
       return (
         <svg viewBox="0 0 64 64" className="h-4/5 w-4/5 drop-shadow-[0_3px_5px_rgba(0,0,0,0.45)]">
           <defs>
@@ -22,7 +75,7 @@ function GemSvg({ type }: { type: number }) {
           <polygon points="20,6 44,6 40,16 24,16" fill="#fff" opacity="0.35" />
         </svg>
       );
-    case 1: // Blue Hexagon Sapphire
+    case 1:
       return (
         <svg viewBox="0 0 64 64" className="h-4/5 w-4/5 drop-shadow-[0_3px_5px_rgba(0,0,0,0.45)]">
           <defs>
@@ -37,7 +90,7 @@ function GemSvg({ type }: { type: number }) {
           <polygon points="32,5 56,18 47,23 32,15" fill="#fff" opacity="0.35" />
         </svg>
       );
-    case 2: // Green Diamond Emerald
+    case 2:
       return (
         <svg viewBox="0 0 64 64" className="h-4/5 w-4/5 drop-shadow-[0_3px_5px_rgba(0,0,0,0.45)]">
           <defs>
@@ -52,7 +105,7 @@ function GemSvg({ type }: { type: number }) {
           <polygon points="32,4 60,32 48,32 32,16" fill="#fff" opacity="0.35" />
         </svg>
       );
-    case 3: // Yellow Rounded-Square Topaz
+    case 3:
       return (
         <svg viewBox="0 0 64 64" className="h-4/5 w-4/5 drop-shadow-[0_3px_5px_rgba(0,0,0,0.45)]">
           <defs>
@@ -67,7 +120,7 @@ function GemSvg({ type }: { type: number }) {
           <polygon points="12,10 52,10 47,17 17,17" fill="#fff" opacity="0.4" />
         </svg>
       );
-    default: // Purple Pointed Crystal Amethyst
+    default:
       return (
         <svg viewBox="0 0 64 64" className="h-4/5 w-4/5 drop-shadow-[0_3px_5px_rgba(0,0,0,0.45)]">
           <defs>
@@ -84,8 +137,6 @@ function GemSvg({ type }: { type: number }) {
       );
   }
 }
-
-const GEM_COUNT = 5;
 
 function findMatches(board: number[][]): Set<string> {
   const matched = new Set<string>();
@@ -148,80 +199,101 @@ export function Jewel2Game() {
   const [board, setBoard] = useState<number[][]>(() => createInitialBoard());
   const [selected, setSelected] = useState<[number, number] | null>(null);
   const [hintCells, setHintCells] = useState<[[number, number], [number, number]] | null>(null);
+  const [poppingCells, setPoppingCells] = useState<Set<string>>(new Set());
+  const [floatingScore, setFloatingScore] = useState<{ id: number; text: string } | null>(null);
   const [score, setScore] = useState(0);
   const [level, setLevel] = useState(1);
   const [goals, setGoals] = useState<Record<number, number>>({ 0: 0, 1: 0, 4: 0 });
-  const [comboText, setComboText] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const sfx = useSoundEffects(muted);
 
   const targetPerGem = 8 + (level - 1) * 4;
+  const totalGoalProgress =
+    Math.min(goals[0], targetPerGem) +
+    Math.min(goals[1], targetPerGem) +
+    Math.min(goals[4], targetPerGem);
+  const progressPct = Math.min(100, Math.round((totalGoalProgress / (targetPerGem * 3)) * 100));
   const levelCleared =
     goals[0] >= targetPerGem && goals[1] >= targetPerGem && goals[4] >= targetPerGem;
 
   useEffect(() => {
     if (levelCleared) {
-      setTimeout(() => {
+      sfx.playLevelUp();
+      const t = setTimeout(() => {
         setLevel((l) => l + 1);
         setGoals({ 0: 0, 1: 0, 4: 0 });
-        setComboText(`Level ${level + 1} 달성! 보너스 +500점`);
         setScore((s) => s + 500);
-        setTimeout(() => setComboText(null), 1800);
-      }, 600);
+        setFloatingScore({ id: Date.now(), text: `LEVEL ${level + 1}! +500` });
+        setTimeout(() => setFloatingScore(null), 1600);
+      }, 700);
+      return () => clearTimeout(t);
     }
   }, [levelCleared, level]);
 
-  const resolveBoard = (startBoard: number[][]) => {
-    const cur = startBoard.map((row) => [...row]);
-    let totalGained = 0;
-    let chain = 0;
+  const animateCascade = (startBoard: number[][], chain = 1) => {
+    const matches = findMatches(startBoard);
+    if (matches.size === 0) {
+      setBusy(false);
+      return;
+    }
+
+    setPoppingCells(matches);
+    sfx.playMatch(chain);
+
+    const gained = matches.size * 30 * chain;
     const gainedByType: Record<number, number> = { 0: 0, 1: 0, 4: 0 };
+    matches.forEach((key) => {
+      const [r, c] = key.split(",").map(Number);
+      const t = startBoard[r][c];
+      if (t in gainedByType) gainedByType[t] += 1;
+    });
 
-    while (true) {
-      const matches = findMatches(cur);
-      if (matches.size === 0) break;
-      chain += 1;
-      totalGained += matches.size * 25 * chain;
+    setScore((s) => s + gained);
+    setGoals((prev) => ({
+      0: prev[0] + gainedByType[0],
+      1: prev[1] + gainedByType[1],
+      4: prev[4] + gainedByType[4],
+    }));
+    setFloatingScore({
+      id: Date.now() + chain,
+      text: chain >= 2 ? `${chain}x 콤보! +${gained}` : `+${gained}`,
+    });
 
+    setTimeout(() => {
+      const next = startBoard.map((row) => [...row]);
       matches.forEach((key) => {
         const [r, c] = key.split(",").map(Number);
-        const t = cur[r][c];
-        if (t in gainedByType) gainedByType[t] += 1;
-        cur[r][c] = -1;
+        next[r][c] = -1;
       });
 
       for (let c = 0; c < SIZE; c++) {
         let writeRow = SIZE - 1;
         for (let r = SIZE - 1; r >= 0; r--) {
-          if (cur[r][c] !== -1) {
-            cur[writeRow][c] = cur[r][c];
-            if (writeRow !== r) cur[r][c] = -1;
+          if (next[r][c] !== -1) {
+            next[writeRow][c] = next[r][c];
+            if (writeRow !== r) next[r][c] = -1;
             writeRow--;
           }
         }
         while (writeRow >= 0) {
-          cur[writeRow][c] = Math.floor(Math.random() * GEM_COUNT);
+          next[writeRow][c] = Math.floor(Math.random() * GEM_COUNT);
           writeRow--;
         }
       }
-    }
 
-    if (totalGained > 0) {
-      setScore((s) => s + totalGained);
-      setGoals((prev) => ({
-        0: prev[0] + gainedByType[0],
-        1: prev[1] + gainedByType[1],
-        4: prev[4] + gainedByType[4],
-      }));
-      if (chain >= 2) {
-        setComboText(`${chain}연속 콤보! +${totalGained}`);
-        setTimeout(() => setComboText(null), 1400);
-      }
-    }
-    return cur;
+      setPoppingCells(new Set());
+      setBoard(next);
+      setTimeout(() => animateCascade(next, chain + 1), 220);
+    }, 240);
   };
 
   const handleCellClick = (r: number, c: number) => {
+    if (busy) return;
     setHintCells(null);
     if (!selected) {
+      sfx.playSelect();
       setSelected([r, c]);
       return;
     }
@@ -231,6 +303,7 @@ export function Jewel2Game() {
       return;
     }
     if (Math.abs(sr - r) + Math.abs(sc - c) !== 1) {
+      sfx.playSelect();
       setSelected([r, c]);
       return;
     }
@@ -238,16 +311,23 @@ export function Jewel2Game() {
     const swapped = board.map((row) => [...row]);
     [swapped[sr][sc], swapped[r][c]] = [swapped[r][c], swapped[sr][sc]];
     if (findMatches(swapped).size === 0) {
+      sfx.playInvalid();
       setSelected(null);
       return;
     }
+
+    sfx.playSwap();
     setSelected(null);
-    setBoard(resolveBoard(swapped));
+    setBusy(true);
+    setBoard(swapped);
+    setTimeout(() => animateCascade(swapped, 1), 120);
   };
 
   const showHint = () => {
+    if (busy) return;
     const move = findHintMove(board);
     if (move) {
+      sfx.playSelect();
       setHintCells(move);
       setTimeout(() => setHintCells(null), 2000);
     } else {
@@ -256,9 +336,12 @@ export function Jewel2Game() {
   };
 
   const reset = () => {
+    setBusy(false);
+    setPoppingCells(new Set());
     setBoard(createInitialBoard());
     setSelected(null);
     setHintCells(null);
+    setFloatingScore(null);
     setScore(0);
     setLevel(1);
     setGoals({ 0: 0, 1: 0, 4: 0 });
@@ -267,10 +350,10 @@ export function Jewel2Game() {
   return (
     <div className="rounded-3xl bg-[radial-gradient(ellipse_at_top,_#3b1d7a_0%,_#1a0f3c_55%,_#0b071d_100%)] p-4 sm:p-8 shadow-2xl border border-purple-500/30">
       <div className="mx-auto max-w-4xl grid gap-6 md:grid-cols-[220px_1fr] items-start">
-        {/* Left HUD Sidebar (Microsoft Jewel Style) */}
+        {/* Left HUD Sidebar */}
         <div className="space-y-4">
           <div className="rounded-2xl border-2 border-purple-400/50 bg-purple-950/70 p-4 text-center shadow-lg">
-            <div className="text-xs font-semibold text-purple-200">Level {level} · Score</div>
+            <div className="text-xs font-semibold text-purple-200">Score</div>
             <div className="mt-1 text-3xl font-extrabold text-white tracking-tight">
               {score.toLocaleString()}
             </div>
@@ -296,32 +379,53 @@ export function Jewel2Game() {
             })}
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={reset}
-              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-purple-400/40 bg-purple-800/60 py-3 text-xs font-bold text-white hover:bg-purple-700"
+              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-purple-400/40 bg-purple-800/60 py-2.5 text-[11px] font-bold text-white hover:bg-purple-700"
             >
               <RotateCcw className="h-4 w-4" />
-              New Game
+              New
             </button>
             <button
               type="button"
               onClick={showHint}
-              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-purple-400/40 bg-purple-800/60 py-3 text-xs font-bold text-white hover:bg-purple-700"
+              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-purple-400/40 bg-purple-800/60 py-2.5 text-[11px] font-bold text-white hover:bg-purple-700"
             >
               <Lightbulb className="h-4 w-4 text-amber-300" />
               Hint
             </button>
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-purple-400/40 bg-purple-800/60 py-2.5 text-[11px] font-bold text-white hover:bg-purple-700"
+            >
+              {muted ? <VolumeX className="h-4 w-4 text-rose-300" /> : <Volume2 className="h-4 w-4 text-sky-300" />}
+              {muted ? "음소거" : "사운드"}
+            </button>
           </div>
         </div>
 
-        {/* Right 8x8 Jewel Board */}
-        <div className="space-y-3">
-          {comboText && (
-            <div className="flex items-center justify-center gap-2 rounded-xl bg-amber-400/20 border border-amber-300/40 py-1.5 text-sm font-extrabold text-amber-200">
+        {/* Right Board + Top Level Progress Bar */}
+        <div className="space-y-3 relative">
+          <div className="flex flex-col items-center space-y-1.5">
+            <div className="text-sm font-extrabold text-white tracking-wide">Level {level}</div>
+            <div className="h-5 w-full max-w-md overflow-hidden rounded-full border-2 border-purple-400/60 bg-indigo-950/90 p-0.5 shadow-inner">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-sky-300 transition-all duration-300 shadow-[0_0_12px_rgba(34,211,238,0.8)]"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          </div>
+
+          {floatingScore && (
+            <div
+              key={floatingScore.id}
+              className="pointer-events-none absolute left-1/2 top-24 z-30 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-amber-400/95 px-4 py-1 text-base font-extrabold text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.9)] animate-bounce"
+            >
               <Sparkles className="h-4 w-4" />
-              {comboText}
+              {floatingScore.text}
             </div>
           )}
 
@@ -336,20 +440,24 @@ export function Jewel2Game() {
             <div className="grid grid-cols-8 gap-1 sm:gap-1.5">
               {board.map((row, r) =>
                 row.map((gemId, c) => {
+                  const key = `${r},${c}`;
                   const isSel = selected?.[0] === r && selected?.[1] === c;
+                  const isPop = poppingCells.has(key);
                   const isHint =
                     hintCells?.some(([hr, hc]) => hr === r && hc === c) || false;
                   return (
                     <button
-                      key={`${r}-${c}`}
+                      key={key}
                       type="button"
                       onClick={() => handleCellClick(r, c)}
-                      className={`aspect-square rounded-xl flex items-center justify-center transition-transform ${
-                        isSel
-                          ? "bg-purple-500/50 ring-2 ring-amber-300 scale-110 z-10"
-                          : isHint
-                            ? "bg-amber-400/30 ring-2 ring-amber-300 animate-pulse"
-                            : "bg-purple-900/35 hover:bg-purple-800/50 hover:scale-105"
+                      className={`aspect-square rounded-xl flex items-center justify-center transition-all duration-200 ${
+                        isPop
+                          ? "scale-125 opacity-0 bg-pink-400/60 ring-2 ring-white"
+                          : isSel
+                            ? "bg-purple-500/50 ring-2 ring-amber-300 scale-110 z-10"
+                            : isHint
+                              ? "bg-amber-400/30 ring-2 ring-amber-300 animate-pulse"
+                              : "bg-purple-900/35 hover:bg-purple-800/50 hover:scale-105"
                       }`}
                     >
                       <GemSvg type={gemId} />
