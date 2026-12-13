@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bomb, Flame, Lightbulb, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from "lucide-react";
+import { Lightbulb, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from "lucide-react";
 
 const SIZE = 8;
+const BONUS_THRESHOLD = 8; // 8 gems cleared of a color -> 1 Bonus Jewel in tray
 
 type SpecialType = "none" | "bomb" | "color";
 
@@ -101,35 +102,39 @@ function useSoundEffects(muted: boolean) {
   );
 
   return {
-    select: () => playTone(660, 0.08, "triangle", 0.12),
+    select: () => playTone(660, 0.09, "triangle", 0.12),
     swap: () => {
-      playTone(440, 0.07, "sine", 0.1);
-      playTone(554, 0.08, "sine", 0.1, 0.05);
+      playTone(440, 0.08, "sine", 0.1);
+      playTone(554, 0.1, "sine", 0.1, 0.06);
     },
     invalid: () => {
-      playTone(210, 0.1, "sawtooth", 0.08);
-      playTone(165, 0.14, "sawtooth", 0.08, 0.08);
+      playTone(210, 0.12, "sawtooth", 0.08);
+      playTone(165, 0.16, "sawtooth", 0.08, 0.09);
     },
     match: (combo: number) => {
       const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
       const base = scale[Math.min(combo - 1, scale.length - 1)];
-      playTone(base, 0.18, "triangle", 0.15, 0);
-      playTone(base * 1.25, 0.22, "sine", 0.13, 0.06);
-      playTone(base * 1.5, 0.28, "sine", 0.11, 0.12);
+      playTone(base, 0.22, "triangle", 0.15, 0);
+      playTone(base * 1.25, 0.26, "sine", 0.13, 0.07);
+      playTone(base * 1.5, 0.32, "sine", 0.11, 0.14);
     },
     bomb: () => {
-      playTone(120, 0.35, "sawtooth", 0.2, 0);
-      playTone(75, 0.42, "triangle", 0.22, 0.04);
-      playTone(420, 0.16, "sine", 0.1, 0.06);
+      playTone(120, 0.4, "sawtooth", 0.2, 0);
+      playTone(75, 0.48, "triangle", 0.22, 0.05);
+      playTone(420, 0.18, "sine", 0.1, 0.08);
     },
     colorBlast: () => {
       [523, 659, 784, 1046, 1318, 1568].forEach((f, i) =>
-        playTone(f, 0.26, "triangle", 0.14, i * 0.05)
+        playTone(f, 0.28, "triangle", 0.14, i * 0.06)
       );
+    },
+    bonusEarn: () => {
+      playTone(880, 0.16, "sine", 0.14, 0);
+      playTone(1174.66, 0.24, "triangle", 0.15, 0.08);
     },
     levelUp: () => {
       [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) =>
-        playTone(f, 0.3, "triangle", 0.16, i * 0.08)
+        playTone(f, 0.34, "triangle", 0.16, i * 0.09)
       );
     },
   };
@@ -175,7 +180,7 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
 
   const baseSvg = (() => {
     switch (cell.type) {
-      case 0: // Ruby Octagon
+      case 0:
         return (
           <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(255,40,90,0.55)]">
             <defs>
@@ -191,7 +196,7 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
             <circle cx="22" cy="18" r="3" fill="#ffffff" opacity="0.9" />
           </svg>
         );
-      case 1: // Sapphire Hexagon
+      case 1:
         return (
           <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(37,130,255,0.55)]">
             <defs>
@@ -207,7 +212,7 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
             <circle cx="26" cy="19" r="3" fill="#ffffff" opacity="0.9" />
           </svg>
         );
-      case 2: // Emerald Diamond
+      case 2:
         return (
           <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(16,220,96,0.55)]">
             <defs>
@@ -223,7 +228,7 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
             <circle cx="28" cy="21" r="2.8" fill="#ffffff" opacity="0.9" />
           </svg>
         );
-      case 3: // Topaz Cushion
+      case 3:
         return (
           <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(255,204,20,0.55)]">
             <defs>
@@ -239,7 +244,7 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
             <circle cx="22" cy="21" r="3" fill="#ffffff" opacity="0.92" />
           </svg>
         );
-      case 4: // Amethyst Prism
+      case 4:
         return (
           <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(217,70,239,0.6)]">
             <defs>
@@ -255,7 +260,7 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
             <circle cx="29" cy="21" r="2.6" fill="#ffffff" opacity="0.95" />
           </svg>
         );
-      default: // Aqua Crystal (Level 4+)
+      default:
         return (
           <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(34,211,238,0.6)]">
             <defs>
@@ -317,7 +322,6 @@ function createLevelBoard(level: number): Board {
     }
   }
 
-  // Place immovable stones on Level 2+
   const stones = stoneCountForLevel(level);
   let placed = 0;
   let guard = 0;
@@ -336,11 +340,11 @@ function createLevelBoard(level: number): Board {
 interface MatchGroup {
   cells: [number, number][];
   type: number;
+  dir: "h" | "v";
 }
 
 function findMatchGroups(b: Board): MatchGroup[] {
   const groups: MatchGroup[] = [];
-  // Horizontal
   for (let r = 0; r < SIZE; r++) {
     let run: [number, number][] = [];
     for (let c = 0; c <= SIZE; c++) {
@@ -349,12 +353,11 @@ function findMatchGroups(b: Board): MatchGroup[] {
       if (cell && !cell.stone && cell.type >= 0 && prev && cell.type === prev.type) {
         run.push([r, c]);
       } else {
-        if (run.length >= 3 && prev) groups.push({ cells: run, type: prev.type });
+        if (run.length >= 3 && prev) groups.push({ cells: run, type: prev.type, dir: "h" });
         run = cell && !cell.stone && cell.type >= 0 ? [[r, c]] : [];
       }
     }
   }
-  // Vertical
   for (let c = 0; c < SIZE; c++) {
     let run: [number, number][] = [];
     for (let r = 0; r <= SIZE; r++) {
@@ -363,7 +366,7 @@ function findMatchGroups(b: Board): MatchGroup[] {
       if (cell && !cell.stone && cell.type >= 0 && prev && cell.type === prev.type) {
         run.push([r, c]);
       } else {
-        if (run.length >= 3 && prev) groups.push({ cells: run, type: prev.type });
+        if (run.length >= 3 && prev) groups.push({ cells: run, type: prev.type, dir: "v" });
         run = cell && !cell.stone && cell.type >= 0 ? [[r, c]] : [];
       }
     }
@@ -379,15 +382,17 @@ function findHintMove(b: Board): [number, number, number, number] | null {
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
       const a = b[r][c];
-      if (!a || a.stone) continue;
+      if (!a) continue;
       for (const [dr, dc] of dirs) {
         const nr = r + dr;
         const nc = c + dc;
         if (nr >= SIZE || nc >= SIZE) continue;
         const d = b[nr][nc];
-        if (!d || d.stone) continue;
-        // Swapping a Color Blaster with any non-stone gem is always a valid move!
-        if (a.special === "color" || d.special === "color") return [r, c, nr, nc];
+        if (!d) continue;
+        if (a.stone && d.stone) continue;
+        if ((a.special === "color" && !d.stone) || (d.special === "color" && !a.stone)) {
+          return [r, c, nr, nc];
+        }
         if (a.special === "bomb" && d.special === "bomb") return [r, c, nr, nc];
 
         const copy = b.map((row) => [...row]);
@@ -414,8 +419,13 @@ export function Jewel2Game() {
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [floats, setFloats] = useState<FloatingScore[]>([]);
-  const floatIdRef = useRef(1);
 
+  // Color gauges (0..5) -> every BONUS_THRESHOLD cleared earns a Bonus Jewel in the 3x3 tray
+  const [colorCounts, setColorCounts] = useState<number[]>([0, 0, 0, 0, 0, 0]);
+  const [bonusTray, setBonusTray] = useState<number[]>([]); // gem types stored in left tray (max 9)
+  const [activeBonusIdx, setActiveBonusIdx] = useState<number | null>(null);
+
+  const floatIdRef = useRef(1);
   const dragRef = useRef<{ r: number; c: number; x: number; y: number; triggered: boolean } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
@@ -424,7 +434,6 @@ export function Jewel2Game() {
   const levelGoal = levelGoalForLevel(level);
   const progressPct = Math.min(100, Math.round((levelScore / levelGoal) * 100));
 
-  // Canvas particle loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -438,14 +447,14 @@ export function Jewel2Game() {
       for (let i = list.length - 1; i >= 0; i--) {
         const p = list[i];
         if (p.trail && p.tx !== undefined && p.ty !== undefined) {
-          p.x += (p.tx - p.x) * 0.12 + p.vx;
-          p.y += (p.ty - p.y) * 0.12 + p.vy;
-          p.vx *= 0.9;
-          p.vy *= 0.9;
+          p.x += (p.tx - p.x) * 0.08 + p.vx;
+          p.y += (p.ty - p.y) * 0.08 + p.vy;
+          p.vx *= 0.92;
+          p.vy *= 0.92;
         } else {
           p.x += p.vx;
           p.y += p.vy;
-          p.vy += 0.14;
+          p.vy += 0.1;
         }
         p.alpha -= p.decay;
         if (p.alpha <= 0.02) {
@@ -485,16 +494,16 @@ export function Jewel2Game() {
       const count = isExplosion ? 14 : 9;
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-        const speed = (isExplosion ? 2.6 : 1.6) + Math.random() * 3.6;
+        const speed = (isExplosion ? 2.2 : 1.3) + Math.random() * 2.8;
         particlesRef.current.push({
           x: cx,
           y: cy,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 1.2,
-          size: (isExplosion ? 3 : 2.2) + Math.random() * 2.5,
+          vy: Math.sin(angle) * speed - 1.0,
+          size: (isExplosion ? 3 : 2.2) + Math.random() * 2.4,
           color: i % 3 === 0 ? "#ffffff" : color,
           alpha: 1,
-          decay: 0.025 + Math.random() * 0.015,
+          decay: 0.018 + Math.random() * 0.01,
         });
       }
 
@@ -502,12 +511,12 @@ export function Jewel2Game() {
         particlesRef.current.push({
           x: cx + (Math.random() - 0.5) * 14,
           y: cy + (Math.random() - 0.5) * 14,
-          vx: (Math.random() - 0.5) * 4,
-          vy: (Math.random() - 0.5) * 4,
+          vx: (Math.random() - 0.5) * 3,
+          vy: (Math.random() - 0.5) * 3,
           size: 3 + Math.random() * 2,
           color: i % 2 === 0 ? "#f9a8d4" : "#fef08a",
           alpha: 1,
-          decay: 0.022,
+          decay: 0.015,
           trail: true,
           tx: 24,
           ty: 24,
@@ -521,14 +530,45 @@ export function Jewel2Game() {
     setFloats((prev) => [...prev, { id: fid, r, c, text, combo }]);
     setTimeout(() => {
       setFloats((prev) => prev.filter((f) => f.id !== fid));
-    }, 850);
+    }, 1200);
   }, []);
+
+  const recordClearedColors = useCallback(
+    (cells: Set<string>, curBoard: Board) => {
+      const added = [0, 0, 0, 0, 0, 0];
+      cells.forEach((key) => {
+        const [r, c] = key.split(",").map(Number);
+        const cell = curBoard[r]?.[c];
+        if (cell && !cell.stone && cell.type >= 0 && cell.type < 6) {
+          added[cell.type]++;
+        }
+      });
+
+      const earned: number[] = [];
+      setColorCounts((prev) => {
+        const next = [...prev];
+        for (let i = 0; i < 6; i++) {
+          next[i] += added[i];
+          while (next[i] >= BONUS_THRESHOLD) {
+            next[i] -= BONUS_THRESHOLD;
+            earned.push(i);
+          }
+        }
+        return next;
+      });
+
+      if (earned.length > 0) {
+        sfx.bonusEarn();
+        setBonusTray((prev) => [...prev, ...earned].slice(0, 9));
+      }
+    },
+    [sfx]
+  );
 
   const checkPostTurnState = useCallback(
     (curBoard: Board, isFinish: boolean, curLevel: number) => {
       const hasMove = findHintMove(curBoard) !== null;
       if (isFinish && !hasMove) {
-        // Count empty spaces and award bonus!
         let emptyCount = 0;
         for (let r = 0; r < SIZE; r++) {
           for (let c = 0; c < SIZE; c++) {
@@ -547,11 +587,14 @@ export function Jewel2Game() {
         return;
       }
 
-      // If stuck during normal phase, auto-shuffle non-stone gems
       if (!isFinish && !hasMove) {
         const colors = gemCountForLevel(curLevel);
         const reshuffled = curBoard.map((row) =>
-          row.map((cell) => (cell && !cell.stone && cell.special === "none" ? makeGem(Math.floor(Math.random() * colors)) : cell))
+          row.map((cell) =>
+            cell && !cell.stone && cell.special === "none"
+              ? makeGem(Math.floor(Math.random() * colors))
+              : cell
+          )
         );
         setBoard(reshuffled);
         addFloat(3, 3, "자동 셔플!", 2);
@@ -596,9 +639,9 @@ export function Jewel2Game() {
         return droppedSet;
       };
 
-      // Handle initial special activation (e.g. Color Blaster or Bomb+Bomb)
       if (initialCleared && initialCleared.size > 0) {
         combo++;
+        recordClearedColors(initialCleared, cur);
         spawnBurst(initialCleared, cur, isInitialExplosion);
         setPopping(new Set(initialCleared));
         const pts = initialCleared.size * 60;
@@ -610,7 +653,7 @@ export function Jewel2Game() {
           setFinishPhase(true);
         }
         addFloat(pivot?.[0] ?? 3, pivot?.[1] ?? 3, `+${pts} SPECIAL!`, 3);
-        await new Promise((res) => setTimeout(res, 240));
+        await new Promise((res) => setTimeout(res, 380));
         initialCleared.forEach((key) => {
           const [r, c] = key.split(",").map(Number);
           cur[r][c] = null;
@@ -619,11 +662,10 @@ export function Jewel2Game() {
         setPopping(new Set());
         setDropping(droppedSet);
         setBoard(cur.map((r) => [...r]));
-        await new Promise((res) => setTimeout(res, 260));
+        await new Promise((res) => setTimeout(res, 430));
         setDropping(new Set());
       }
 
-      // Main cascade loop
       while (true) {
         const groups = findMatchGroups(cur);
         if (groups.length === 0) break;
@@ -631,27 +673,53 @@ export function Jewel2Game() {
         combo++;
         const toClear = new Set<string>();
         const spawns: { r: number; c: number; cell: Cell }[] = [];
+        const spawnedKeys = new Set<string>();
         let bombTriggered = false;
+
+        // Detect L/T intersections (horizontal + vertical groups sharing a cell -> Bomb!)
+        const cellHitCount = new Map<string, number>();
+        for (const g of groups) {
+          g.cells.forEach(([r, c]) => {
+            const k = `${r},${c}`;
+            toClear.add(k);
+            cellHitCount.set(k, (cellHitCount.get(k) ?? 0) + 1);
+          });
+        }
+        cellHitCount.forEach((count, key) => {
+          if (count >= 2 && !spawnedKeys.has(key)) {
+            const [r, c] = key.split(",").map(Number);
+            const t = cur[r]?.[c]?.type ?? 0;
+            spawns.push({ r, c, cell: makeGem(t, "bomb") });
+            spawnedKeys.add(key);
+          }
+        });
 
         const p = pivot;
         for (const g of groups) {
-          g.cells.forEach(([r, c]) => toClear.add(`${r},${c}`));
           if (g.cells.length >= 5) {
             const [sr, sc] =
               p && g.cells.some(([r, c]) => r === p[0] && c === p[1])
                 ? p
                 : g.cells[Math.floor(g.cells.length / 2)];
-            spawns.push({ r: sr, c: sc, cell: makeGem(-2, "color") });
+            const sk = `${sr},${sc}`;
+            if (!spawnedKeys.has(sk)) {
+              spawns.push({ r: sr, c: sc, cell: makeGem(-2, "color") });
+              spawnedKeys.add(sk);
+            }
           } else if (g.cells.length === 4) {
             const [sr, sc] =
               p && g.cells.some(([r, c]) => r === p[0] && c === p[1])
                 ? p
                 : g.cells[1];
-            spawns.push({ r: sr, c: sc, cell: makeGem(g.type, "bomb") });
+            const sk = `${sr},${sc}`;
+            if (!spawnedKeys.has(sk)) {
+              spawns.push({ r: sr, c: sc, cell: makeGem(g.type, "bomb") });
+              spawnedKeys.add(sk);
+            }
           }
         }
 
-        // Expand any Bomb cells in toClear -> 3x3 explosion (destroys Stones!)
+        // Expand Bomb 3x3 explosions (destroys Stones!)
         const queue = Array.from(toClear);
         while (queue.length > 0) {
           const key = queue.shift()!;
@@ -678,6 +746,7 @@ export function Jewel2Game() {
         if (bombTriggered) sfx.bomb();
         else sfx.match(combo);
 
+        recordClearedColors(toClear, cur);
         spawnBurst(toClear, cur, bombTriggered);
         setPopping(new Set(toClear));
 
@@ -707,7 +776,7 @@ export function Jewel2Game() {
           combo
         );
 
-        await new Promise((res) => setTimeout(res, 220));
+        await new Promise((res) => setTimeout(res, 360));
 
         toClear.forEach((key) => {
           const [r, c] = key.split(",").map(Number);
@@ -721,7 +790,7 @@ export function Jewel2Game() {
         setPopping(new Set());
         setDropping(droppedSet);
         setBoard(cur.map((r) => [...r]));
-        await new Promise((res) => setTimeout(res, 260));
+        await new Promise((res) => setTimeout(res, 420));
         setDropping(new Set());
         pivot = undefined;
       }
@@ -729,7 +798,7 @@ export function Jewel2Game() {
       setBusy(false);
       checkPostTurnState(cur, isFinish, level);
     },
-    [addFloat, checkPostTurnState, finishPhase, level, levelGoal, levelScore, sfx, spawnBurst]
+    [addFloat, checkPostTurnState, finishPhase, level, levelGoal, levelScore, recordClearedColors, sfx, spawnBurst]
   );
 
   const attemptSwap = useCallback(
@@ -740,24 +809,26 @@ export function Jewel2Game() {
 
       const a = board[r1][c1];
       const b = board[r2][c2];
-      if (!a || !b || a.stone || b.stone) {
+      if (!a || !b || (a.stone && b.stone)) {
         sfx.invalid();
         return;
       }
 
       setBusy(true);
       setSelected(null);
+      setActiveBonusIdx(null);
       setHintCells(new Set());
       sfx.swap();
 
+      // Smooth 280ms slide
       setSwapAnim({ r1, c1, r2, c2 });
-      await new Promise((res) => setTimeout(res, 165));
+      await new Promise((res) => setTimeout(res, 280));
 
       const swapped = board.map((row) => [...row]);
       [swapped[r1][c1], swapped[r2][c2]] = [swapped[r2][c2], swapped[r1][c1]];
 
-      // Special 1: Color Blaster swapped with any gem -> clear all of that color!
-      if (a.special === "color" || b.special === "color") {
+      // Color Blaster swapped with any non-stone gem
+      if ((a.special === "color" && !b.stone) || (b.special === "color" && !a.stone)) {
         setSwapAnim(null);
         setBoard(swapped);
         sfx.colorBlast();
@@ -777,7 +848,7 @@ export function Jewel2Game() {
         return;
       }
 
-      // Special 2: Bomb + Bomb -> 5x5 mega explosion (destroys stones too!)
+      // Bomb + Bomb -> 5x5 mega explosion
       if (a.special === "bomb" && b.special === "bomb") {
         setSwapAnim(null);
         setBoard(swapped);
@@ -799,7 +870,7 @@ export function Jewel2Game() {
       if (findMatchGroups(swapped).length === 0) {
         sfx.invalid();
         setSwapAnim(null);
-        await new Promise((res) => setTimeout(res, 165));
+        await new Promise((res) => setTimeout(res, 280));
         setBusy(false);
         return;
       }
@@ -811,10 +882,37 @@ export function Jewel2Game() {
     [board, busy, clearSummary, resolveBoard, sfx]
   );
 
+  // Place a Bonus Jewel from left tray onto any non-stone board cell
+  const handlePlaceBonus = async (r: number, c: number) => {
+    if (activeBonusIdx === null || busy || clearSummary) return;
+    const cell = board[r][c];
+    if (cell?.stone) {
+      sfx.invalid();
+      return;
+    }
+    const gemType = bonusTray[activeBonusIdx];
+    if (gemType === undefined) return;
+
+    sfx.bonusEarn();
+    const nextTray = bonusTray.filter((_, i) => i !== activeBonusIdx);
+    setBonusTray(nextTray);
+    setActiveBonusIdx(null);
+
+    const nextBoard = board.map((row) => [...row]);
+    nextBoard[r][c] = makeGem(gemType);
+    setBoard(nextBoard);
+    await new Promise((res) => setTimeout(res, 220));
+    await resolveBoard(nextBoard, undefined, [r, c]);
+  };
+
   const handlePointerDown = (r: number, c: number, e: React.PointerEvent) => {
     if (busy || clearSummary) return;
+    if (activeBonusIdx !== null) {
+      handlePlaceBonus(r, c);
+      return;
+    }
     const cell = board[r][c];
-    if (!cell || cell.stone) return;
+    if (!cell) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = { r, c, x: e.clientX, y: e.clientY, triggered: false };
   };
@@ -824,7 +922,7 @@ export function Jewel2Game() {
     if (!d || d.triggered || busy) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
-    const threshold = 18;
+    const threshold = 20;
     if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
 
     d.triggered = true;
@@ -867,6 +965,7 @@ export function Jewel2Game() {
     setFinishPhase(false);
     setClearSummary(null);
     setSelected(null);
+    setActiveBonusIdx(null);
     setHintCells(new Set());
     sfx.levelUp();
   };
@@ -876,6 +975,9 @@ export function Jewel2Game() {
     setBoard(createLevelBoard(1));
     setScore(0);
     setLevelScore(0);
+    setColorCounts([0, 0, 0, 0, 0, 0]);
+    setBonusTray([]);
+    setActiveBonusIdx(null);
     setFinishPhase(false);
     setClearSummary(null);
     setSelected(null);
@@ -907,17 +1009,17 @@ export function Jewel2Game() {
     <div className="relative overflow-hidden rounded-3xl border border-indigo-400/30 bg-[radial-gradient(ellipse_at_top,#2a1668_0%,#120a33_55%,#09051c_100%)] p-4 sm:p-6 shadow-[0_24px_70px_rgba(12,6,48,0.85)] select-none">
       <style>{`
         @keyframes jewelDrop {
-          0% { transform: translateY(-65%); opacity: 0.4; }
-          75% { transform: translateY(6%); opacity: 1; }
+          0% { transform: translateY(-75%); opacity: 0.35; }
+          72% { transform: translateY(6%); opacity: 1; }
           100% { transform: translateY(0); opacity: 1; }
         }
         @keyframes floatScoreUp {
           0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0; }
-          20% { transform: translate(-50%, -80%) scale(1.15); opacity: 1; }
-          100% { transform: translate(-50%, -180%) scale(1); opacity: 0; }
+          20% { transform: translate(-50%, -85%) scale(1.15); opacity: 1; }
+          100% { transform: translate(-50%, -190%) scale(1); opacity: 0; }
         }
-        .animate-jewel-drop { animation: jewelDrop 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
-        .animate-score-up { animation: floatScoreUp 0.85s ease-out forwards; }
+        .animate-jewel-drop { animation: jewelDrop 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+        .animate-score-up { animation: floatScoreUp 1.2s ease-out forwards; }
       `}</style>
 
       <div
@@ -942,21 +1044,66 @@ export function Jewel2Game() {
             </div>
           </div>
 
-          {/* Special Rules Guide */}
-          <div className="rounded-2xl border border-violet-400/30 bg-indigo-950/70 p-3.5 space-y-2 text-[11px] text-violet-100/90 backdrop-blur-md">
-            <div className="font-bold uppercase tracking-wider text-violet-300">특수 규칙</div>
-            <div className="flex items-start gap-2">
-              <Bomb className="h-4 w-4 shrink-0 text-amber-300 mt-0.5" />
-              <span><b>4개 매치</b>: ★폭탄 생성 (3×3 폭발, 돌 파괴 가능)</span>
+          {/* Color Gauges -> Bonus Jewels Tray */}
+          <div className="rounded-2xl border border-violet-400/30 bg-indigo-950/70 p-3.5 space-y-2.5 backdrop-blur-md">
+            <div className="space-y-1.5">
+              {[
+                { type: 0, bar: "from-rose-500 to-pink-400" },
+                { type: 1, bar: "from-blue-500 to-cyan-400" },
+                { type: 4, bar: "from-fuchsia-500 to-purple-400" },
+              ].map((g) => (
+                <div key={g.type} className="flex items-center gap-2">
+                  <div className="h-6 w-6 shrink-0">
+                    <GemSvg cell={makeGem(g.type)} />
+                  </div>
+                  <div className="relative h-4 flex-1 overflow-hidden rounded-full bg-slate-950/80 ring-1 ring-violet-400/30">
+                    <div
+                      className={`h-full bg-gradient-to-r ${g.bar} transition-all duration-300`}
+                      style={{ width: `${Math.min(100, (colorCounts[g.type] / BONUS_THRESHOLD) * 100)}%` }}
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white drop-shadow">
+                      {colorCounts[g.type]}/{BONUS_THRESHOLD}
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="flex items-start gap-2">
-              <Flame className="h-4 w-4 shrink-0 text-fuchsia-300 mt-0.5" />
-              <span><b>5개 매치</b>: 프리즘 생성 (원하는 색과 교환 시 전체 제거)</span>
-            </div>
-            <div className="rounded-xl bg-violet-900/50 px-2.5 py-1.5 text-[10.5px] text-cyan-200">
-              {finishPhase
-                ? "🔥 피니시 단계! 새 보석이 안 나옵니다. 남은 보석을 최대한 비우세요!"
-                : "게이지 100% 달성 시 보석 생성이 멈추고 빈 공간 보너스로 정산됩니다."}
+
+            {/* Bonus Jewels 3x3 Tray */}
+            <div className="pt-1 border-t border-violet-400/20">
+              <div className="flex items-center justify-between text-[11px] font-bold text-cyan-300 mb-1.5">
+                <span>Bonus Jewels</span>
+                {activeBonusIdx !== null && (
+                  <span className="text-amber-300 animate-pulse">보드에 클릭!</span>
+                )}
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-950/70 p-2 ring-1 ring-violet-400/25">
+                {Array.from({ length: 9 }).map((_, idx) => {
+                  const gemType = bonusTray[idx];
+                  const isActive = activeBonusIdx === idx;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={gemType === undefined || busy}
+                      onClick={() => {
+                        sfx.select();
+                        setSelected(null);
+                        setActiveBonusIdx(isActive ? null : idx);
+                      }}
+                      className={`aspect-square rounded-lg flex items-center justify-center p-1 transition ${
+                        gemType !== undefined
+                          ? isActive
+                            ? "bg-amber-400/30 ring-2 ring-amber-300 scale-105"
+                            : "bg-indigo-900/70 hover:bg-violet-700/60 cursor-pointer"
+                          : "bg-indigo-950/50 cursor-default"
+                      }`}
+                    >
+                      {gemType !== undefined && <GemSvg cell={makeGem(gemType)} />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -995,13 +1142,13 @@ export function Jewel2Game() {
           <div className="w-full max-w-[520px] space-y-1">
             <div className="flex items-center justify-between text-xs font-bold px-1">
               <span className={finishPhase ? "text-amber-300 animate-pulse" : "text-violet-200"}>
-                {finishPhase ? `✨ Level ${level} 피니시 단계 (보석 생성 중단)` : `Level ${level} 진행도`}
+                {finishPhase ? `✨ Level ${level} 피니시 단계 (남은 보석 정리)` : `Level ${level}`}
               </span>
               <span className="text-violet-200">{progressPct}%</span>
             </div>
             <div className="h-3.5 w-full overflow-hidden rounded-full border border-violet-400/40 bg-indigo-950/90 p-0.5">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${
+                className={`h-full rounded-full transition-all duration-500 ${
                   finishPhase
                     ? "bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 shadow-[0_0_14px_rgba(251,191,36,0.9)]"
                     : "bg-gradient-to-r from-cyan-400 via-sky-300 to-fuchsia-400 shadow-[0_0_12px_rgba(56,189,248,0.8)]"
@@ -1012,13 +1159,28 @@ export function Jewel2Game() {
           </div>
 
           {/* 8x8 Jewel Board */}
-          <div className="relative w-full max-w-[520px] aspect-square rounded-3xl border-2 border-violet-400/50 bg-[#170d47]/90 p-2.5 shadow-[0_0_40px_rgba(124,58,237,0.45),inset_0_0_24px_rgba(15,10,50,0.9)] touch-none">
+          <div
+            className={`relative w-full max-w-[520px] aspect-square rounded-3xl border-2 bg-[#170d47]/90 p-2.5 shadow-[0_0_40px_rgba(124,58,237,0.45),inset_0_0_24px_rgba(15,10,50,0.9)] touch-none transition ${
+              activeBonusIdx !== null ? "border-amber-300 ring-2 ring-amber-400/50" : "border-violet-400/50"
+            }`}
+          >
             <div className="grid h-full w-full grid-cols-8 grid-rows-8 gap-1">
               {board.map((row, r) =>
                 row.map((cell, c) => {
                   const key = `${r},${c}`;
                   if (!cell) {
-                    return <div key={key} className="rounded-xl bg-indigo-950/20" />;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => activeBonusIdx !== null && handlePlaceBonus(r, c)}
+                        className={`rounded-xl ${
+                          activeBonusIdx !== null
+                            ? "bg-amber-400/15 hover:bg-amber-400/30 cursor-pointer"
+                            : "bg-indigo-950/20"
+                        }`}
+                      />
+                    );
                   }
                   const isSel = selected?.[0] === r && selected?.[1] === c;
                   const isHint = hintCells.has(key);
@@ -1032,20 +1194,19 @@ export function Jewel2Game() {
                       onPointerDown={(e) => handlePointerDown(r, c, e)}
                       onPointerMove={handlePointerMove}
                       onPointerUp={() => handlePointerUp(r, c)}
-                      style={{ transform: swapTransform }}
-                      className={`relative flex items-center justify-center rounded-xl p-1 transition-all duration-150 ${
-                        cell.stone
-                          ? "cursor-not-allowed bg-slate-900/70"
-                          : "cursor-grab active:cursor-grabbing"
-                      } ${
+                      style={{
+                        transform: swapTransform,
+                        transitionTimingFunction: "cubic-bezier(0.25, 0.8, 0.25, 1)",
+                      }}
+                      className={`relative flex items-center justify-center rounded-xl p-1 transition-all duration-300 cursor-grab active:cursor-grabbing ${
                         isSel
                           ? "bg-violet-400/35 ring-2 ring-amber-300 scale-110 z-10 shadow-[0_0_18px_rgba(251,191,36,0.7)]"
                           : isHint
                           ? "bg-cyan-400/25 ring-2 ring-cyan-300 animate-pulse"
-                          : !cell.stone
-                          ? "bg-indigo-950/45 hover:bg-violet-800/40"
-                          : ""
-                      } ${isPop ? "scale-125 opacity-0 duration-200" : "opacity-100"} ${
+                          : cell.stone
+                          ? "bg-slate-900/60 hover:bg-slate-800/70"
+                          : "bg-indigo-950/45 hover:bg-violet-800/40"
+                      } ${isPop ? "scale-125 opacity-0 duration-300" : "opacity-100"} ${
                         isDrop ? "animate-jewel-drop" : ""
                       }`}
                     >
