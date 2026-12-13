@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { RotateCcw, Trophy, Undo2, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, Lightbulb, RotateCcw, Trophy, Undo2, Volume2, VolumeX } from "lucide-react";
 import { Card, Suit, createDeck, isRed } from "@/lib/cards";
 import { CardView } from "./CardView";
 
@@ -52,6 +52,7 @@ export function FreeCellGame() {
   const [state, setState] = useState<FreeCellState>(() => initFreeCell());
   const [history, setHistory] = useState<FreeCellState[]>([]);
   const [sel, setSel] = useState<{ from: "free" | "col"; index: number } | null>(null);
+  const [hintTarget, setHintTarget] = useState<{ from: "free" | "col"; index: number; text: string } | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -219,8 +220,75 @@ export function FreeCellGame() {
     }
   };
 
+  const findBestHint = (): { from: "free" | "col"; index: number; text: string } | null => {
+    // 1. Any card -> Foundation
+    for (let i = 0; i < 4; i++) {
+      const c = state.freeCells[i];
+      if (c && c.rank === state.foundations[c.suit].length + 1) {
+        return { from: "free", index: i, text: `프리셀 ${i + 1} 카드를 홈으로 올리세요` };
+      }
+    }
+    for (let ci = 0; ci < 8; ci++) {
+      const col = state.columns[ci];
+      const c = col[col.length - 1];
+      if (c && c.rank === state.foundations[c.suit].length + 1) {
+        return { from: "col", index: ci, text: `${ci + 1}번 줄 카드를 홈으로 올리세요` };
+      }
+    }
+    // 2. FreeCell -> Column (stacking)
+    for (let i = 0; i < 4; i++) {
+      const c = state.freeCells[i];
+      if (!c) continue;
+      for (let ti = 0; ti < 8; ti++) {
+        const top = state.columns[ti][state.columns[ti].length - 1];
+        if (top && isRed(top.suit) !== isRed(c.suit) && top.rank === c.rank + 1) {
+          return { from: "free", index: i, text: `프리셀 ${i + 1} → ${ti + 1}번 줄로 이동` };
+        }
+      }
+    }
+    // 3. Column -> Column (stacking)
+    for (let ci = 0; ci < 8; ci++) {
+      const col = state.columns[ci];
+      const c = col[col.length - 1];
+      if (!c) continue;
+      for (let ti = 0; ti < 8; ti++) {
+        if (ci === ti) continue;
+        const top = state.columns[ti][state.columns[ti].length - 1];
+        if (top && isRed(top.suit) !== isRed(c.suit) && top.rank === c.rank + 1) {
+          return { from: "col", index: ci, text: `${ci + 1}번 줄 → ${ti + 1}번 줄로 이동` };
+        }
+      }
+    }
+    // 4. Column -> Empty Column or Empty FreeCell
+    const hasEmptyCol = state.columns.some((c) => c.length === 0);
+    const hasEmptyFree = state.freeCells.some((c) => c === null);
+    if (hasEmptyCol || hasEmptyFree) {
+      const ci = state.columns.findIndex((c) => c.length > 0);
+      if (ci !== -1) {
+        return {
+          from: "col",
+          index: ci,
+          text: hasEmptyFree ? `${ci + 1}번 줄 카드를 빈 프리셀로 이동` : `${ci + 1}번 줄 카드를 빈 열로 이동`,
+        };
+      }
+    }
+    return null;
+  };
+
+  const noMoves = !won && findBestHint() === null;
+
+  const handleHint = () => {
+    const h = findBestHint();
+    if (h) {
+      playCardSfx(muted, "pick", audioCtxRef);
+      setHintTarget(h);
+      setSel({ from: h.from, index: h.index });
+    }
+  };
+
   const reset = () => {
     setSel(null);
+    setHintTarget(null);
     setHistory([]);
     setSeconds(0);
     setState(initFreeCell());
@@ -257,6 +325,39 @@ export function FreeCellGame() {
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-500/25 p-4 text-amber-100 font-bold">
             <Trophy className="h-5 w-5 text-amber-300" />
             축하합니다! FreeCell을 {timeStr} ({state.moves}회) 만에 클리어했습니다!
+          </div>
+        )}
+
+        {noMoves && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/50 bg-rose-950/75 px-4 py-3.5 text-rose-100 font-bold">
+            <div className="flex items-center gap-2 text-sm">
+              <AlertTriangle className="h-5 w-5 text-rose-400" />
+              게임 오버! 더 이상 이동할 수 있는 카드가 없습니다.
+            </div>
+            <div className="flex gap-2">
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  onClick={undo}
+                  className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-black text-slate-950"
+                >
+                  실행 취소
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={reset}
+                className="rounded-xl bg-rose-500 px-3.5 py-1.5 text-xs font-black text-white"
+              >
+                새 게임
+              </button>
+            </div>
+          </div>
+        )}
+
+        {hintTarget && !won && !noMoves && (
+          <div className="rounded-xl border border-cyan-400/40 bg-cyan-950/60 px-4 py-2 text-center text-xs font-bold text-cyan-200">
+            💡 힌트: {hintTarget.text}
           </div>
         )}
 
@@ -365,6 +466,15 @@ export function FreeCellGame() {
         <button type="button" onClick={reset} className="flex flex-col items-center gap-1 hover:text-white">
           <RotateCcw className="h-4 w-4 text-sky-400" />
           신규
+        </button>
+        <button
+          type="button"
+          onClick={handleHint}
+          disabled={won || noMoves}
+          className="flex flex-col items-center gap-1 hover:text-white disabled:opacity-40"
+        >
+          <Lightbulb className="h-4 w-4 text-cyan-300" />
+          힌트
         </button>
         <button
           type="button"

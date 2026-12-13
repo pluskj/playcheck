@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { RotateCcw, Trophy, Undo2, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, Lightbulb, RotateCcw, Trophy, Undo2, Volume2, VolumeX } from "lucide-react";
 import { Card, createDeck } from "@/lib/cards";
 import { CardView } from "./CardView";
 
@@ -68,6 +68,7 @@ export function SpiderGame() {
   const [state, setState] = useState<SpiderState>(() => initSpider());
   const [history, setHistory] = useState<SpiderState[]>([]);
   const [sel, setSel] = useState<{ col: number; idx: number } | null>(null);
+  const [hintMsg, setHintMsg] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -214,8 +215,53 @@ export function SpiderGame() {
     setSel(null);
   };
 
+  const findSpiderHint = (): { col: number; idx: number; text: string } | { deal: true; text: string } | null => {
+    // 1. Find a face-up run that can stack onto rank + 1
+    for (let ci = 0; ci < 10; ci++) {
+      const col = state.columns[ci];
+      if (col.length === 0) continue;
+      // Find topmost valid descending run start
+      let start = col.length - 1;
+      while (start > 0 && col[start - 1].faceUp && col[start - 1].rank === col[start].rank + 1) {
+        start--;
+      }
+      const lead = col[start];
+      for (let ti = 0; ti < 10; ti++) {
+        if (ti === ci) continue;
+        const target = state.columns[ti];
+        if (target.length > 0 && target[target.length - 1].rank === lead.rank + 1) {
+          return { col: ci, idx: start, text: `${ci + 1}번 줄 → ${ti + 1}번 줄로 이동` };
+        }
+      }
+    }
+    // 2. Move to an empty column
+    const emptyCol = state.columns.findIndex((c) => c.length === 0);
+    if (emptyCol !== -1) {
+      const srcCol = state.columns.findIndex((c) => c.length > 1);
+      if (srcCol !== -1) {
+        return { col: srcCol, idx: state.columns[srcCol].length - 1, text: `${srcCol + 1}번 줄 카드를 빈 열(${emptyCol + 1}번)로 이동` };
+      }
+    }
+    // 3. Deal new row if stock available
+    if (state.stock.length >= 10) {
+      return { deal: true, text: "하단의 '카드 10장 돌리기'를 눌러 새 카드를 받으세요" };
+    }
+    return null;
+  };
+
+  const noMoves = !won && findSpiderHint() === null;
+
+  const handleHint = () => {
+    const h = findSpiderHint();
+    if (!h) return;
+    playCardSfx(muted, "pick", audioCtxRef);
+    setHintMsg(h.text);
+    if ("col" in h) setSel({ col: h.col, idx: h.idx });
+  };
+
   const reset = () => {
     setSel(null);
+    setHintMsg(null);
     setHistory([]);
     setSeconds(0);
     setState(initSpider());
@@ -252,6 +298,39 @@ export function SpiderGame() {
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-500/25 p-4 text-amber-100 font-bold">
             <Trophy className="h-5 w-5 text-amber-300" />
             축하합니다! Spider 솔리테어 8세트를 {timeStr} 만에 완성했습니다!
+          </div>
+        )}
+
+        {noMoves && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/50 bg-rose-950/75 px-4 py-3.5 text-rose-100 font-bold">
+            <div className="flex items-center gap-2 text-sm">
+              <AlertTriangle className="h-5 w-5 text-rose-400" />
+              게임 오버! 더 이상 이동하거나 돌릴 수 있는 카드가 없습니다.
+            </div>
+            <div className="flex gap-2">
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  onClick={undo}
+                  className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-black text-slate-950"
+                >
+                  실행 취소
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={reset}
+                className="rounded-xl bg-rose-500 px-3.5 py-1.5 text-xs font-black text-white"
+              >
+                새 게임
+              </button>
+            </div>
+          </div>
+        )}
+
+        {hintMsg && !won && !noMoves && (
+          <div className="rounded-xl border border-cyan-400/40 bg-cyan-950/60 px-4 py-2 text-center text-xs font-bold text-cyan-200">
+            💡 힌트: {hintMsg}
           </div>
         )}
 
@@ -301,6 +380,15 @@ export function SpiderGame() {
           <button type="button" onClick={reset} className="flex flex-col items-center gap-1 hover:text-white">
             <RotateCcw className="h-4 w-4 text-sky-400" />
             신규
+          </button>
+          <button
+            type="button"
+            onClick={handleHint}
+            disabled={won || noMoves}
+            className="flex flex-col items-center gap-1 hover:text-white disabled:opacity-40"
+          >
+            <Lightbulb className="h-4 w-4 text-cyan-300" />
+            힌트
           </button>
           <button
             type="button"
