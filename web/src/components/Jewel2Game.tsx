@@ -29,6 +29,17 @@ interface Particle {
   trail?: boolean;
   tx?: number;
   ty?: number;
+  star?: boolean;
+}
+
+interface Shockwave {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  color: string;
+  alpha: number;
+  lineWidth: number;
 }
 
 interface FloatingScore {
@@ -489,13 +500,26 @@ export function Jewel2Game() {
   const [colorCounts, setColorCounts] = useState<number[]>([0, 0, 0, 0, 0, 0]);
   const colorCountsRef = useRef<number[]>([0, 0, 0, 0, 0, 0]);
   const [bonusTray, setBonusTray] = useState<number[]>([]); // gem types stored in left tray (max 9)
+  const bonusTrayRef = useRef<number[]>([]);
   const [activeBonusIdx, setActiveBonusIdx] = useState<number | null>(null);
+  const [boardShake, setBoardShake] = useState(false);
 
   const floatIdRef = useRef(1);
   const dragRef = useRef<{ r: number; c: number; x: number; y: number; triggered: boolean } | null>(null);
+  const queuedSwapRef = useRef<[number, number, number, number] | null>(null);
+  const busyRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
+  const shockwavesRef = useRef<Shockwave[]>([]);
   const sfx = useSoundEffects(muted);
+
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+
+  useEffect(() => {
+    bonusTrayRef.current = bonusTray;
+  }, [bonusTray]);
 
   const levelGoal = levelGoalForLevel(level);
   const progressPct = Math.min(100, Math.round((levelScore / levelGoal) * 100));
@@ -507,8 +531,45 @@ export function Jewel2Game() {
     if (!ctx) return;
 
     let raf = 0;
+    const drawStar = (cx: number, cy: number, r: number) => {
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const rad = k % 2 === 0 ? r : r * 0.35;
+        const ang = (Math.PI / 4) * k;
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+
     const loop = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw expanding shockwaves
+      const waves = shockwavesRef.current;
+      for (let i = waves.length - 1; i >= 0; i--) {
+        const w = waves[i];
+        w.radius += (w.maxRadius - w.radius) * 0.14;
+        w.alpha -= 0.032;
+        if (w.alpha <= 0.02) {
+          waves.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = w.alpha;
+        ctx.strokeStyle = w.color;
+        ctx.lineWidth = w.lineWidth;
+        ctx.shadowColor = w.color;
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       const list = particlesRef.current;
       for (let i = list.length - 1; i >= 0; i--) {
         const p = list[i];
@@ -532,10 +593,14 @@ export function Jewel2Game() {
         ctx.globalAlpha = p.alpha;
         ctx.fillStyle = p.color;
         ctx.shadowColor = p.color;
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.shadowBlur = 14;
+        if (p.star) {
+          drawStar(p.x, p.y, p.size * 1.7);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
       raf = requestAnimationFrame(loop);
@@ -550,6 +615,12 @@ export function Jewel2Game() {
     const cellW = canvas.width / SIZE;
     const cellH = canvas.height / SIZE;
 
+    if (isExplosion) {
+      setBoardShake(true);
+      setTimeout(() => setBoardShake(false), 320);
+    }
+
+    let waveCount = 0;
     cells.forEach((key) => {
       const [r, c] = key.split(",").map(Number);
       const cx = (c + 0.5) * cellW;
@@ -557,19 +628,33 @@ export function Jewel2Game() {
       const cell = currentBoard[r]?.[c];
       const color = cell && cell.type >= 0 ? GEM_COLORS[cell.type] : "#fbbf24";
 
-      const count = isExplosion ? 14 : 9;
+      if (waveCount < (isExplosion ? 3 : 2)) {
+        waveCount++;
+        shockwavesRef.current.push({
+          x: cx,
+          y: cy,
+          radius: 8,
+          maxRadius: isExplosion ? 150 : 62,
+          color: isExplosion ? "#fde047" : color,
+          alpha: 0.9,
+          lineWidth: isExplosion ? 4 : 2.5,
+        });
+      }
+
+      const count = isExplosion ? 18 : 11;
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-        const speed = (isExplosion ? 2.2 : 1.3) + Math.random() * 2.8;
+        const speed = (isExplosion ? 2.6 : 1.4) + Math.random() * 3.2;
         particlesRef.current.push({
           x: cx,
           y: cy,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 1.0,
-          size: (isExplosion ? 3 : 2.2) + Math.random() * 2.4,
+          vy: Math.sin(angle) * speed - 1.1,
+          size: (isExplosion ? 3.2 : 2.3) + Math.random() * 2.5,
           color: i % 3 === 0 ? "#ffffff" : color,
           alpha: 1,
-          decay: 0.018 + Math.random() * 0.01,
+          decay: 0.017 + Math.random() * 0.01,
+          star: i % 2 === 0,
         });
       }
 
@@ -624,7 +709,11 @@ export function Jewel2Game() {
 
       if (earned.length > 0) {
         sfx.bonusEarn();
-        setBonusTray((prev) => [...prev, ...earned].slice(0, 9));
+        setBonusTray((prev) => {
+          const nextTray = [...prev, ...earned].slice(0, 9);
+          bonusTrayRef.current = nextTray;
+          return nextTray;
+        });
       }
     },
     [sfx]
@@ -634,6 +723,11 @@ export function Jewel2Game() {
     (curBoard: Board, isFinish: boolean, curLevel: number) => {
       const hasMove = findHintMove(curBoard) !== null;
       if (isFinish && !hasMove) {
+        // Must use ALL Bonus Jewels in the left tray before level ends!
+        if (bonusTrayRef.current.length > 0) {
+          addFloat(3, 3, "왼쪽 Bonus Jewels를 모두 사용하세요!", 2);
+          return;
+        }
         let emptyCount = 0;
         for (let r = 0; r < SIZE; r++) {
           for (let c = 0; c < SIZE; c++) {
@@ -960,6 +1054,7 @@ export function Jewel2Game() {
 
     sfx.bonusEarn();
     const nextTray = bonusTray.filter((_, i) => i !== activeBonusIdx);
+    bonusTrayRef.current = nextTray;
     setBonusTray(nextTray);
     setActiveBonusIdx(null);
 
@@ -971,9 +1066,9 @@ export function Jewel2Game() {
   };
 
   const handlePointerDown = (r: number, c: number, e: React.PointerEvent) => {
-    if (busy || clearSummary) return;
+    if (clearSummary) return;
     if (activeBonusIdx !== null) {
-      handlePlaceBonus(r, c);
+      if (!busy) handlePlaceBonus(r, c);
       return;
     }
     const cell = board[r][c];
@@ -984,7 +1079,7 @@ export function Jewel2Game() {
 
   const handlePointerMove = (e: React.PointerEvent) => {
     const d = dragRef.current;
-    if (!d || d.triggered || busy) return;
+    if (!d || d.triggered || clearSummary) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     const threshold = 20;
@@ -995,8 +1090,24 @@ export function Jewel2Game() {
     let nc = d.c;
     if (Math.abs(dx) > Math.abs(dy)) nc += dx > 0 ? 1 : -1;
     else nr += dy > 0 ? 1 : -1;
-    attemptSwap(d.r, d.c, nr, nc);
+
+    if (busyRef.current) {
+      // Queue multi-move while current explosion/cascade is animating!
+      queuedSwapRef.current = [d.r, d.c, nr, nc];
+      sfx.select();
+    } else {
+      attemptSwap(d.r, d.c, nr, nc);
+    }
   };
+
+  // Auto-run queued multi-move as soon as current cascade finishes
+  useEffect(() => {
+    if (!busy && !clearSummary && queuedSwapRef.current) {
+      const [r1, c1, r2, c2] = queuedSwapRef.current;
+      queuedSwapRef.current = null;
+      attemptSwap(r1, c1, r2, c2);
+    }
+  }, [attemptSwap, busy, clearSummary]);
 
   const handlePointerUp = (r: number, c: number) => {
     const d = dragRef.current;
@@ -1084,8 +1195,16 @@ export function Jewel2Game() {
           20% { transform: translate(-50%, -85%) scale(1.15); opacity: 1; }
           100% { transform: translate(-50%, -190%) scale(1); opacity: 0; }
         }
+        @keyframes boardShake {
+          0%, 100% { transform: translate(0, 0); }
+          20% { transform: translate(-4px, 3px); }
+          40% { transform: translate(4px, -3px); }
+          60% { transform: translate(-3px, -2px); }
+          80% { transform: translate(3px, 2px); }
+        }
         .animate-jewel-drop { animation: jewelDrop 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
         .animate-score-up { animation: floatScoreUp 1.2s ease-out forwards; }
+        .animate-board-shake { animation: boardShake 0.32s ease-in-out; }
       `}</style>
 
       <div
@@ -1228,7 +1347,7 @@ export function Jewel2Game() {
           <div
             className={`relative w-full max-w-[520px] aspect-square rounded-3xl border-2 bg-[#170d47]/90 p-2.5 shadow-[0_0_40px_rgba(124,58,237,0.45),inset_0_0_24px_rgba(15,10,50,0.9)] touch-none transition ${
               activeBonusIdx !== null ? "border-amber-300 ring-2 ring-amber-400/50" : "border-violet-400/50"
-            }`}
+            } ${boardShake ? "animate-board-shake" : ""}`}
           >
             <div className="grid h-full w-full grid-cols-8 grid-rows-8 gap-1">
               {board.map((row, r) =>
