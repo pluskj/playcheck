@@ -1,10 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Lightbulb, RotateCcw, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { Bomb, Flame, Lightbulb, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from "lucide-react";
 
 const SIZE = 8;
-const GEM_COUNT = 5; // 0: Ruby, 1: Sapphire, 2: Emerald, 3: Topaz, 4: Amethyst
+
+type SpecialType = "none" | "bomb" | "color";
+
+interface Cell {
+  id: number;
+  type: number; // 0..5 gem colors, -1 stone, -2 color blaster
+  special: SpecialType;
+  stone?: boolean;
+}
+
+type Board = (Cell | null)[][];
 
 interface Particle {
   x: number;
@@ -35,7 +45,26 @@ interface SwapAnim {
   c2: number;
 }
 
-const GEM_COLORS = ["#ff3b6b", "#2986ff", "#1fe066", "#ffd629", "#d946ef"];
+interface LevelClearSummary {
+  level: number;
+  emptyCount: number;
+  emptyBonus: number;
+  perfectClear: boolean;
+}
+
+const GEM_COLORS = ["#ff3b6b", "#2986ff", "#1fe066", "#ffd629", "#d946ef", "#22d3ee"];
+let cellUid = 1;
+const makeGem = (type: number, special: SpecialType = "none"): Cell => ({
+  id: cellUid++,
+  type,
+  special,
+});
+const makeStone = (): Cell => ({
+  id: cellUid++,
+  type: -1,
+  special: "none",
+  stone: true,
+});
 
 function useSoundEffects(muted: boolean) {
   const ctxRef = useRef<AudioContext | null>(null);
@@ -78,180 +107,292 @@ function useSoundEffects(muted: boolean) {
       playTone(554, 0.08, "sine", 0.1, 0.05);
     },
     invalid: () => {
-      playTone(220, 0.1, "sawtooth", 0.08);
-      playTone(170, 0.14, "sawtooth", 0.08, 0.08);
+      playTone(210, 0.1, "sawtooth", 0.08);
+      playTone(165, 0.14, "sawtooth", 0.08, 0.08);
     },
     match: (combo: number) => {
       const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
       const base = scale[Math.min(combo - 1, scale.length - 1)];
-      playTone(base, 0.18, "triangle", 0.16, 0);
-      playTone(base * 1.25, 0.22, "sine", 0.14, 0.06);
-      playTone(base * 1.5, 0.28, "sine", 0.12, 0.12);
+      playTone(base, 0.18, "triangle", 0.15, 0);
+      playTone(base * 1.25, 0.22, "sine", 0.13, 0.06);
+      playTone(base * 1.5, 0.28, "sine", 0.11, 0.12);
+    },
+    bomb: () => {
+      playTone(120, 0.35, "sawtooth", 0.2, 0);
+      playTone(75, 0.42, "triangle", 0.22, 0.04);
+      playTone(420, 0.16, "sine", 0.1, 0.06);
+    },
+    colorBlast: () => {
+      [523, 659, 784, 1046, 1318, 1568].forEach((f, i) =>
+        playTone(f, 0.26, "triangle", 0.14, i * 0.05)
+      );
     },
     levelUp: () => {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
-        playTone(f, 0.28, "triangle", 0.16, i * 0.09)
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) =>
+        playTone(f, 0.3, "triangle", 0.16, i * 0.08)
       );
     },
   };
 }
 
-function GemSvg({ type, size = "100%" }: { type: number; size?: string | number }) {
-  switch (type) {
-    case 0: // Ruby Octagon
-      return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(255,40,90,0.55)]">
-          <defs>
-            <linearGradient id="rubyA" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#ff8ca8" />
-              <stop offset="45%" stopColor="#ef184a" />
-              <stop offset="100%" stopColor="#7f0422" />
-            </linearGradient>
-            <linearGradient id="rubyB" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.85" />
-              <stop offset="100%" stopColor="#ff4d79" stopOpacity="0.1" />
-            </linearGradient>
-          </defs>
-          <polygon points="20,6 44,6 58,20 58,44 44,58 20,58 6,44 6,20" fill="url(#rubyA)" stroke="#ffb3c6" strokeWidth="1.5" />
-          <polygon points="23,14 41,14 50,23 50,41 41,50 23,50 14,41 14,23" fill="#d90b3d" opacity="0.85" />
-          <polygon points="20,6 44,6 41,14 23,14" fill="#ffc2d1" opacity="0.7" />
-          <polygon points="23,14 41,14 48,22 20,28" fill="url(#rubyB)" />
-          <circle cx="22" cy="18" r="3" fill="#ffffff" opacity="0.9" />
-        </svg>
-      );
-    case 1: // Sapphire Hexagon
-      return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(37,130,255,0.55)]">
-          <defs>
-            <linearGradient id="saphA" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#8fd3ff" />
-              <stop offset="45%" stopColor="#1b6ef3" />
-              <stop offset="100%" stopColor="#07226b" />
-            </linearGradient>
-          </defs>
-          <polygon points="32,5 56,18 56,46 32,59 8,46 8,18" fill="url(#saphA)" stroke="#a3dcff" strokeWidth="1.5" />
-          <polygon points="32,14 47,23 47,41 32,50 17,41 17,23" fill="#1357cc" opacity="0.85" />
-          <polygon points="32,5 56,18 47,23 32,14" fill="#bde6ff" opacity="0.65" />
-          <polygon points="32,14 47,23 32,32 17,23" fill="#ffffff" opacity="0.32" />
-          <circle cx="26" cy="19" r="3" fill="#ffffff" opacity="0.9" />
-        </svg>
-      );
-    case 2: // Emerald Diamond
-      return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(16,220,96,0.55)]">
-          <defs>
-            <linearGradient id="emerA" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#9effb8" />
-              <stop offset="45%" stopColor="#10c954" />
-              <stop offset="100%" stopColor="#034d20" />
-            </linearGradient>
-          </defs>
-          <polygon points="32,4 60,32 32,60 4,32" fill="url(#emerA)" stroke="#a8ffc1" strokeWidth="1.5" />
-          <polygon points="32,14 50,32 32,50 14,32" fill="#0ca644" opacity="0.85" />
-          <polygon points="32,4 60,32 50,32 32,14" fill="#c9ffd8" opacity="0.55" />
-          <polygon points="32,14 48,30 32,32 16,30" fill="#ffffff" opacity="0.35" />
-          <circle cx="28" cy="21" r="2.8" fill="#ffffff" opacity="0.9" />
-        </svg>
-      );
-    case 3: // Topaz Cushion
-      return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(255,204,20,0.55)]">
-          <defs>
-            <linearGradient id="topazA" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#fff7a8" />
-              <stop offset="45%" stopColor="#f5b800" />
-              <stop offset="100%" stopColor="#854d00" />
-            </linearGradient>
-          </defs>
-          <rect x="8" y="8" width="48" height="48" rx="12" fill="url(#topazA)" stroke="#fff3a1" strokeWidth="1.5" />
-          <rect x="16" y="16" width="32" height="32" rx="7" fill="#e09f00" opacity="0.85" />
-          <polygon points="16,16 48,16 42,26 22,26" fill="#ffffff" opacity="0.5" />
-          <circle cx="22" cy="21" r="3" fill="#ffffff" opacity="0.92" />
-        </svg>
-      );
-    default: // Amethyst Prism
-      return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(217,70,239,0.6)]">
-          <defs>
-            <linearGradient id="ameA" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#f8b4ff" />
-              <stop offset="50%" stopColor="#c026d3" />
-              <stop offset="100%" stopColor="#4a044e" />
-            </linearGradient>
-          </defs>
-          <polygon points="32,4 50,32 32,60 14,32" fill="url(#ameA)" stroke="#f5c2ff" strokeWidth="1.5" />
-          <polygon points="32,4 32,60 14,32" fill="#e879f9" opacity="0.45" />
-          <polygon points="32,12 43,32 32,52 21,32" fill="#a21caf" opacity="0.7" />
-          <polygon points="32,12 42,30 32,32 22,30" fill="#ffffff" opacity="0.45" />
-          <circle cx="29" cy="21" r="2.6" fill="#ffffff" opacity="0.95" />
-        </svg>
-      );
+function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number }) {
+  if (cell.stone) {
+    return (
+      <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_6px_rgba(0,0,0,0.75)]">
+        <defs>
+          <linearGradient id="stoneGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#94a3b8" />
+            <stop offset="50%" stopColor="#475569" />
+            <stop offset="100%" stopColor="#1e293b" />
+          </linearGradient>
+        </defs>
+        <polygon points="14,8 50,8 58,20 56,50 44,58 18,56 6,44 8,18" fill="url(#stoneGrad)" stroke="#cbd5e1" strokeWidth="1.8" />
+        <polyline points="18,16 30,28 24,42 36,50" fill="none" stroke="#0f172a" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+        <polyline points="44,18 36,30 48,38" fill="none" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+        <polygon points="14,8 50,8 44,16 18,16" fill="#e2e8f0" opacity="0.3" />
+      </svg>
+    );
   }
+
+  if (cell.special === "color") {
+    return (
+      <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none animate-pulse drop-shadow-[0_0_12px_rgba(255,255,255,0.95)]">
+        <defs>
+          <linearGradient id="prismGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#ff4d79" />
+            <stop offset="25%" stopColor="#ffd629" />
+            <stop offset="50%" stopColor="#1fe066" />
+            <stop offset="75%" stopColor="#2986ff" />
+            <stop offset="100%" stopColor="#d946ef" />
+          </linearGradient>
+        </defs>
+        <polygon points="32,3 41,22 61,32 41,42 32,61 23,42 3,32 23,22" fill="url(#prismGrad)" stroke="#ffffff" strokeWidth="2" />
+        <circle cx="32" cy="32" r="10" fill="#ffffff" opacity="0.9" />
+        <circle cx="32" cy="32" r="5" fill="url(#prismGrad)" />
+      </svg>
+    );
+  }
+
+  const baseSvg = (() => {
+    switch (cell.type) {
+      case 0: // Ruby Octagon
+        return (
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(255,40,90,0.55)]">
+            <defs>
+              <linearGradient id="rubyA" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#ff8ca8" />
+                <stop offset="45%" stopColor="#ef184a" />
+                <stop offset="100%" stopColor="#7f0422" />
+              </linearGradient>
+            </defs>
+            <polygon points="20,6 44,6 58,20 58,44 44,58 20,58 6,44 6,20" fill="url(#rubyA)" stroke="#ffb3c6" strokeWidth="1.5" />
+            <polygon points="23,14 41,14 50,23 50,41 41,50 23,50 14,41 14,23" fill="#d90b3d" opacity="0.85" />
+            <polygon points="20,6 44,6 41,14 23,14" fill="#ffc2d1" opacity="0.7" />
+            <circle cx="22" cy="18" r="3" fill="#ffffff" opacity="0.9" />
+          </svg>
+        );
+      case 1: // Sapphire Hexagon
+        return (
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(37,130,255,0.55)]">
+            <defs>
+              <linearGradient id="saphA" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#8fd3ff" />
+                <stop offset="45%" stopColor="#1b6ef3" />
+                <stop offset="100%" stopColor="#07226b" />
+              </linearGradient>
+            </defs>
+            <polygon points="32,5 56,18 56,46 32,59 8,46 8,18" fill="url(#saphA)" stroke="#a3dcff" strokeWidth="1.5" />
+            <polygon points="32,14 47,23 47,41 32,50 17,41 17,23" fill="#1357cc" opacity="0.85" />
+            <polygon points="32,14 47,23 32,32 17,23" fill="#ffffff" opacity="0.32" />
+            <circle cx="26" cy="19" r="3" fill="#ffffff" opacity="0.9" />
+          </svg>
+        );
+      case 2: // Emerald Diamond
+        return (
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(16,220,96,0.55)]">
+            <defs>
+              <linearGradient id="emerA" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#9effb8" />
+                <stop offset="45%" stopColor="#10c954" />
+                <stop offset="100%" stopColor="#034d20" />
+              </linearGradient>
+            </defs>
+            <polygon points="32,4 60,32 32,60 4,32" fill="url(#emerA)" stroke="#a8ffc1" strokeWidth="1.5" />
+            <polygon points="32,14 50,32 32,50 14,32" fill="#0ca644" opacity="0.85" />
+            <polygon points="32,14 48,30 32,32 16,30" fill="#ffffff" opacity="0.35" />
+            <circle cx="28" cy="21" r="2.8" fill="#ffffff" opacity="0.9" />
+          </svg>
+        );
+      case 3: // Topaz Cushion
+        return (
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(255,204,20,0.55)]">
+            <defs>
+              <linearGradient id="topazA" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#fff7a8" />
+                <stop offset="45%" stopColor="#f5b800" />
+                <stop offset="100%" stopColor="#854d00" />
+              </linearGradient>
+            </defs>
+            <rect x="8" y="8" width="48" height="48" rx="12" fill="url(#topazA)" stroke="#fff3a1" strokeWidth="1.5" />
+            <rect x="16" y="16" width="32" height="32" rx="7" fill="#e09f00" opacity="0.85" />
+            <polygon points="16,16 48,16 42,26 22,26" fill="#ffffff" opacity="0.5" />
+            <circle cx="22" cy="21" r="3" fill="#ffffff" opacity="0.92" />
+          </svg>
+        );
+      case 4: // Amethyst Prism
+        return (
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(217,70,239,0.6)]">
+            <defs>
+              <linearGradient id="ameA" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#f8b4ff" />
+                <stop offset="50%" stopColor="#c026d3" />
+                <stop offset="100%" stopColor="#4a044e" />
+              </linearGradient>
+            </defs>
+            <polygon points="32,4 50,32 32,60 14,32" fill="url(#ameA)" stroke="#f5c2ff" strokeWidth="1.5" />
+            <polygon points="32,12 43,32 32,52 21,32" fill="#a21caf" opacity="0.7" />
+            <polygon points="32,12 42,30 32,32 22,30" fill="#ffffff" opacity="0.45" />
+            <circle cx="29" cy="21" r="2.6" fill="#ffffff" opacity="0.95" />
+          </svg>
+        );
+      default: // Aqua Crystal (Level 4+)
+        return (
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(34,211,238,0.6)]">
+            <defs>
+              <linearGradient id="aquaA" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#cffafe" />
+                <stop offset="50%" stopColor="#06b6d4" />
+                <stop offset="100%" stopColor="#164e63" />
+              </linearGradient>
+            </defs>
+            <polygon points="32,4 56,22 46,58 18,58 8,22" fill="url(#aquaA)" stroke="#a5f3fc" strokeWidth="1.5" />
+            <polygon points="32,14 46,26 40,48 24,48 18,26" fill="#0891b2" opacity="0.8" />
+            <circle cx="28" cy="20" r="3" fill="#ffffff" opacity="0.92" />
+          </svg>
+        );
+    }
+  })();
+
+  if (cell.special === "bomb") {
+    return (
+      <div className="relative h-full w-full flex items-center justify-center">
+        {baseSvg}
+        <span className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.95)] animate-pulse" />
+        <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-[9px] font-black text-slate-950 shadow">
+          ★
+        </span>
+      </div>
+    );
+  }
+
+  return baseSvg;
 }
 
-function createInitialBoard(): number[][] {
-  const b: number[][] = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+function gemCountForLevel(level: number) {
+  return level >= 4 ? 6 : 5;
+}
+
+function stoneCountForLevel(level: number) {
+  if (level <= 1) return 0;
+  return Math.min(8, (level - 1) * 2);
+}
+
+function levelGoalForLevel(level: number) {
+  return 1800 + (level - 1) * 900;
+}
+
+function createLevelBoard(level: number): Board {
+  const colors = gemCountForLevel(level);
+  const b: Board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
-      let g = Math.floor(Math.random() * GEM_COUNT);
+      let g = Math.floor(Math.random() * colors);
       while (
-        (c >= 2 && b[r][c - 1] === g && b[r][c - 2] === g) ||
-        (r >= 2 && b[r - 1][c] === g && b[r - 2][c] === g)
+        (c >= 2 && b[r][c - 1]?.type === g && b[r][c - 2]?.type === g) ||
+        (r >= 2 && b[r - 1][c]?.type === g && b[r - 2][c]?.type === g)
       ) {
-        g = (g + 1) % GEM_COUNT;
+        g = (g + 1) % colors;
       }
-      b[r][c] = g;
+      b[r][c] = makeGem(g);
+    }
+  }
+
+  // Place immovable stones on Level 2+
+  const stones = stoneCountForLevel(level);
+  let placed = 0;
+  let guard = 0;
+  while (placed < stones && guard < 100) {
+    guard++;
+    const r = 1 + Math.floor(Math.random() * (SIZE - 2));
+    const c = 1 + Math.floor(Math.random() * (SIZE - 2));
+    if (!b[r][c]?.stone) {
+      b[r][c] = makeStone();
+      placed++;
     }
   }
   return b;
 }
 
-function findMatches(b: number[][]): Set<string> {
-  const matched = new Set<string>();
-  for (let r = 0; r < SIZE; r++) {
-    let run = 1;
-    for (let c = 1; c <= SIZE; c++) {
-      if (c < SIZE && b[r][c] === b[r][c - 1] && b[r][c] >= 0) {
-        run++;
-      } else {
-        if (run >= 3) {
-          for (let k = c - run; k < c; k++) matched.add(`${r},${k}`);
-        }
-        run = 1;
-      }
-    }
-  }
-  for (let c = 0; c < SIZE; c++) {
-    let run = 1;
-    for (let r = 1; r <= SIZE; r++) {
-      if (r < SIZE && b[r][c] === b[r - 1][c] && b[r][c] >= 0) {
-        run++;
-      } else {
-        if (run >= 3) {
-          for (let k = r - run; k < r; k++) matched.add(`${k},${c}`);
-        }
-        run = 1;
-      }
-    }
-  }
-  return matched;
+interface MatchGroup {
+  cells: [number, number][];
+  type: number;
 }
 
-function findHintMove(b: number[][]): [number, number, number, number] | null {
+function findMatchGroups(b: Board): MatchGroup[] {
+  const groups: MatchGroup[] = [];
+  // Horizontal
+  for (let r = 0; r < SIZE; r++) {
+    let run: [number, number][] = [];
+    for (let c = 0; c <= SIZE; c++) {
+      const cell = c < SIZE ? b[r][c] : null;
+      const prev = run.length > 0 ? b[run[0][0]][run[0][1]] : null;
+      if (cell && !cell.stone && cell.type >= 0 && prev && cell.type === prev.type) {
+        run.push([r, c]);
+      } else {
+        if (run.length >= 3 && prev) groups.push({ cells: run, type: prev.type });
+        run = cell && !cell.stone && cell.type >= 0 ? [[r, c]] : [];
+      }
+    }
+  }
+  // Vertical
+  for (let c = 0; c < SIZE; c++) {
+    let run: [number, number][] = [];
+    for (let r = 0; r <= SIZE; r++) {
+      const cell = r < SIZE ? b[r][c] : null;
+      const prev = run.length > 0 ? b[run[0][0]][run[0][1]] : null;
+      if (cell && !cell.stone && cell.type >= 0 && prev && cell.type === prev.type) {
+        run.push([r, c]);
+      } else {
+        if (run.length >= 3 && prev) groups.push({ cells: run, type: prev.type });
+        run = cell && !cell.stone && cell.type >= 0 ? [[r, c]] : [];
+      }
+    }
+  }
+  return groups;
+}
+
+function findHintMove(b: Board): [number, number, number, number] | null {
   const dirs = [
     [0, 1],
     [1, 0],
   ];
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
+      const a = b[r][c];
+      if (!a || a.stone) continue;
       for (const [dr, dc] of dirs) {
         const nr = r + dr;
         const nc = c + dc;
-        if (nr < SIZE && nc < SIZE) {
-          const copy = b.map((row) => [...row]);
-          [copy[r][c], copy[nr][nc]] = [copy[nr][nc], copy[r][c]];
-          if (findMatches(copy).size > 0) return [r, c, nr, nc];
-        }
+        if (nr >= SIZE || nc >= SIZE) continue;
+        const d = b[nr][nc];
+        if (!d || d.stone) continue;
+        // Swapping a Color Blaster with any non-stone gem is always a valid move!
+        if (a.special === "color" || d.special === "color") return [r, c, nr, nc];
+        if (a.special === "bomb" && d.special === "bomb") return [r, c, nr, nc];
+
+        const copy = b.map((row) => [...row]);
+        [copy[r][c], copy[nr][nc]] = [copy[nr][nc], copy[r][c]];
+        if (findMatchGroups(copy).length > 0) return [r, c, nr, nc];
       }
     }
   }
@@ -259,30 +400,29 @@ function findHintMove(b: number[][]): [number, number, number, number] | null {
 }
 
 export function Jewel2Game() {
-  const [board, setBoard] = useState<number[][]>(() => createInitialBoard());
+  const [level, setLevel] = useState(1);
+  const [board, setBoard] = useState<Board>(() => createLevelBoard(1));
   const [selected, setSelected] = useState<[number, number] | null>(null);
   const [hintCells, setHintCells] = useState<Set<string>>(new Set());
   const [popping, setPopping] = useState<Set<string>>(new Set());
   const [dropping, setDropping] = useState<Set<string>>(new Set());
   const [swapAnim, setSwapAnim] = useState<SwapAnim | null>(null);
   const [score, setScore] = useState(0);
-  const [level, setLevel] = useState(1);
-  const [goals, setGoals] = useState<[number, number, number]>([0, 0, 0]);
+  const [levelScore, setLevelScore] = useState(0);
+  const [finishPhase, setFinishPhase] = useState(false);
+  const [clearSummary, setClearSummary] = useState<LevelClearSummary | null>(null);
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [floats, setFloats] = useState<FloatingScore[]>([]);
   const floatIdRef = useRef(1);
 
-  // Drag tracking
   const dragRef = useRef<{ r: number; c: number; x: number; y: number; triggered: boolean } | null>(null);
-
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const sfx = useSoundEffects(muted);
 
-  const goalTarget = 8 + (level - 1) * 4;
-  const levelTargetScore = level * 2500;
-  const progressPct = Math.min(100, Math.round(((score % levelTargetScore) / levelTargetScore) * 100));
+  const levelGoal = levelGoalForLevel(level);
+  const progressPct = Math.min(100, Math.round((levelScore / levelGoal) * 100));
 
   // Canvas particle loop
   useEffect(() => {
@@ -329,7 +469,7 @@ export function Jewel2Game() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const spawnBurst = useCallback((cells: Set<string>, currentBoard: number[][]) => {
+  const spawnBurst = useCallback((cells: Set<string>, currentBoard: Board, isExplosion = false) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const cellW = canvas.width / SIZE;
@@ -339,28 +479,29 @@ export function Jewel2Game() {
       const [r, c] = key.split(",").map(Number);
       const cx = (c + 0.5) * cellW;
       const cy = (r + 0.5) * cellH;
-      const gemType = currentBoard[r]?.[c] ?? 0;
-      const color = GEM_COLORS[gemType] ?? "#ffffff";
+      const cell = currentBoard[r]?.[c];
+      const color = cell && cell.type >= 0 ? GEM_COLORS[cell.type] : "#fbbf24";
 
-      for (let i = 0; i < 10; i++) {
-        const angle = (Math.PI * 2 * i) / 10 + Math.random() * 0.4;
-        const speed = 1.6 + Math.random() * 3.4;
+      const count = isExplosion ? 14 : 9;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = (isExplosion ? 2.6 : 1.6) + Math.random() * 3.6;
         particlesRef.current.push({
           x: cx,
           y: cy,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - 1.2,
-          size: 2.2 + Math.random() * 2.6,
+          size: (isExplosion ? 3 : 2.2) + Math.random() * 2.5,
           color: i % 3 === 0 ? "#ffffff" : color,
           alpha: 1,
-          decay: 0.028 + Math.random() * 0.015,
+          decay: 0.025 + Math.random() * 0.015,
         });
       }
 
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 3; i++) {
         particlesRef.current.push({
-          x: cx + (Math.random() - 0.5) * 16,
-          y: cy + (Math.random() - 0.5) * 16,
+          x: cx + (Math.random() - 0.5) * 14,
+          y: cy + (Math.random() - 0.5) * 14,
           vx: (Math.random() - 0.5) * 4,
           vy: (Math.random() - 0.5) * 4,
           size: 3 + Math.random() * 2,
@@ -375,85 +516,106 @@ export function Jewel2Game() {
     });
   }, []);
 
-  const resolveCascades = useCallback(
-    async (startBoard: number[][]) => {
-      setBusy(true);
-      let cur = startBoard.map((r) => [...r]);
-      let combo = 0;
+  const addFloat = useCallback((r: number, c: number, text: string, combo: number) => {
+    const fid = floatIdRef.current++;
+    setFloats((prev) => [...prev, { id: fid, r, c, text, combo }]);
+    setTimeout(() => {
+      setFloats((prev) => prev.filter((f) => f.id !== fid));
+    }, 850);
+  }, []);
 
-      while (true) {
-        const matches = findMatches(cur);
-        if (matches.size === 0) break;
-
-        combo++;
-        sfx.match(combo);
-        spawnBurst(matches, cur);
-        setPopping(new Set(matches));
-
-        let g0 = 0;
-        let g1 = 0;
-        let g4 = 0;
-        let avgR = 0;
-        let avgC = 0;
-        matches.forEach((key) => {
-          const [r, c] = key.split(",").map(Number);
-          avgR += r;
-          avgC += c;
-          if (cur[r][c] === 0) g0++;
-          if (cur[r][c] === 1) g1++;
-          if (cur[r][c] === 4) g4++;
-        });
-        avgR = Math.round(avgR / matches.size);
-        avgC = Math.round(avgC / matches.size);
-
-        const pts = matches.size * 30 * combo;
-        const fid = floatIdRef.current++;
-        setFloats((prev) => [
-          ...prev,
-          { id: fid, r: avgR, c: avgC, text: combo > 1 ? `+${pts} x${combo}` : `+${pts}`, combo },
-        ]);
-        setTimeout(() => {
-          setFloats((prev) => prev.filter((f) => f.id !== fid));
-        }, 850);
-
-        setScore((s) => {
-          const next = s + pts;
-          if (Math.floor(next / 2500) > Math.floor(s / 2500)) {
-            setLevel((lv) => lv + 1);
-            sfx.levelUp();
+  const checkPostTurnState = useCallback(
+    (curBoard: Board, isFinish: boolean, curLevel: number) => {
+      const hasMove = findHintMove(curBoard) !== null;
+      if (isFinish && !hasMove) {
+        // Count empty spaces and award bonus!
+        let emptyCount = 0;
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            if (!curBoard[r][c]) emptyCount++;
           }
-          return next;
+        }
+        const emptyBonus = emptyCount * 100 * curLevel;
+        setScore((s) => s + emptyBonus);
+        sfx.levelUp();
+        setClearSummary({
+          level: curLevel,
+          emptyCount,
+          emptyBonus,
+          perfectClear: emptyCount === SIZE * SIZE,
         });
+        return;
+      }
 
-        setGoals(([a, b, c]) => [
-          Math.min(goalTarget, a + g0),
-          Math.min(goalTarget, b + g1),
-          Math.min(goalTarget, c + g4),
-        ]);
+      // If stuck during normal phase, auto-shuffle non-stone gems
+      if (!isFinish && !hasMove) {
+        const colors = gemCountForLevel(curLevel);
+        const reshuffled = curBoard.map((row) =>
+          row.map((cell) => (cell && !cell.stone && cell.special === "none" ? makeGem(Math.floor(Math.random() * colors)) : cell))
+        );
+        setBoard(reshuffled);
+        addFloat(3, 3, "자동 셔플!", 2);
+      }
+    },
+    [addFloat, sfx]
+  );
 
-        await new Promise((res) => setTimeout(res, 220));
+  const resolveBoard = useCallback(
+    async (
+      startBoard: Board,
+      initialCleared?: Set<string>,
+      pivot?: [number, number],
+      isInitialExplosion = false
+    ) => {
+      setBusy(true);
+      let cur = startBoard.map((row) => [...row]);
+      let combo = 0;
+      let curLevelScore = levelScore;
+      let isFinish = finishPhase;
+      const colors = gemCountForLevel(level);
 
-        // Remove & drop with drop-animation tracking
+      const applyGravity = (b: Board, refill: boolean) => {
         const droppedSet = new Set<string>();
-        matches.forEach((key) => {
-          const [r, c] = key.split(",").map(Number);
-          cur[r][c] = -1;
-        });
         for (let c = 0; c < SIZE; c++) {
           let write = SIZE - 1;
           for (let r = SIZE - 1; r >= 0; r--) {
-            if (cur[r][c] !== -1) {
+            if (b[r][c] !== null) {
               if (write !== r) droppedSet.add(`${write},${c}`);
-              cur[write][c] = cur[r][c];
+              b[write][c] = b[r][c];
+              if (write !== r) b[r][c] = null;
               write--;
             }
           }
-          for (let r = write; r >= 0; r--) {
-            cur[r][c] = Math.floor(Math.random() * GEM_COUNT);
-            droppedSet.add(`${r},${c}`);
+          if (refill) {
+            for (let r = write; r >= 0; r--) {
+              b[r][c] = makeGem(Math.floor(Math.random() * colors));
+              droppedSet.add(`${r},${c}`);
+            }
           }
         }
+        return droppedSet;
+      };
 
+      // Handle initial special activation (e.g. Color Blaster or Bomb+Bomb)
+      if (initialCleared && initialCleared.size > 0) {
+        combo++;
+        spawnBurst(initialCleared, cur, isInitialExplosion);
+        setPopping(new Set(initialCleared));
+        const pts = initialCleared.size * 60;
+        curLevelScore += pts;
+        setScore((s) => s + pts);
+        setLevelScore(curLevelScore);
+        if (!isFinish && curLevelScore >= levelGoal) {
+          isFinish = true;
+          setFinishPhase(true);
+        }
+        addFloat(pivot?.[0] ?? 3, pivot?.[1] ?? 3, `+${pts} SPECIAL!`, 3);
+        await new Promise((res) => setTimeout(res, 240));
+        initialCleared.forEach((key) => {
+          const [r, c] = key.split(",").map(Number);
+          cur[r][c] = null;
+        });
+        const droppedSet = applyGravity(cur, !isFinish);
         setPopping(new Set());
         setDropping(droppedSet);
         setBoard(cur.map((r) => [...r]));
@@ -461,31 +623,180 @@ export function Jewel2Game() {
         setDropping(new Set());
       }
 
+      // Main cascade loop
+      while (true) {
+        const groups = findMatchGroups(cur);
+        if (groups.length === 0) break;
+
+        combo++;
+        const toClear = new Set<string>();
+        const spawns: { r: number; c: number; cell: Cell }[] = [];
+        let bombTriggered = false;
+
+        const p = pivot;
+        for (const g of groups) {
+          g.cells.forEach(([r, c]) => toClear.add(`${r},${c}`));
+          if (g.cells.length >= 5) {
+            const [sr, sc] =
+              p && g.cells.some(([r, c]) => r === p[0] && c === p[1])
+                ? p
+                : g.cells[Math.floor(g.cells.length / 2)];
+            spawns.push({ r: sr, c: sc, cell: makeGem(-2, "color") });
+          } else if (g.cells.length === 4) {
+            const [sr, sc] =
+              p && g.cells.some(([r, c]) => r === p[0] && c === p[1])
+                ? p
+                : g.cells[1];
+            spawns.push({ r: sr, c: sc, cell: makeGem(g.type, "bomb") });
+          }
+        }
+
+        // Expand any Bomb cells in toClear -> 3x3 explosion (destroys Stones!)
+        const queue = Array.from(toClear);
+        while (queue.length > 0) {
+          const key = queue.shift()!;
+          const [r, c] = key.split(",").map(Number);
+          const cell = cur[r]?.[c];
+          if (cell?.special === "bomb") {
+            bombTriggered = true;
+            for (let dr = -1; dr <= 1; dr++) {
+              for (let dc = -1; dc <= 1; dc++) {
+                const nr = r + dr;
+                const nc = c + dc;
+                if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && cur[nr][nc]) {
+                  const nk = `${nr},${nc}`;
+                  if (!toClear.has(nk)) {
+                    toClear.add(nk);
+                    queue.push(nk);
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (bombTriggered) sfx.bomb();
+        else sfx.match(combo);
+
+        spawnBurst(toClear, cur, bombTriggered);
+        setPopping(new Set(toClear));
+
+        let avgR = 0;
+        let avgC = 0;
+        toClear.forEach((key) => {
+          const [r, c] = key.split(",").map(Number);
+          avgR += r;
+          avgC += c;
+        });
+        avgR = Math.round(avgR / toClear.size);
+        avgC = Math.round(avgC / toClear.size);
+
+        const pts = toClear.size * 35 * combo;
+        curLevelScore += pts;
+        setScore((s) => s + pts);
+        setLevelScore(curLevelScore);
+        if (!isFinish && curLevelScore >= levelGoal) {
+          isFinish = true;
+          setFinishPhase(true);
+        }
+
+        addFloat(
+          avgR,
+          avgC,
+          bombTriggered ? `💥 +${pts}` : combo > 1 ? `+${pts} x${combo}` : `+${pts}`,
+          combo
+        );
+
+        await new Promise((res) => setTimeout(res, 220));
+
+        toClear.forEach((key) => {
+          const [r, c] = key.split(",").map(Number);
+          cur[r][c] = null;
+        });
+        spawns.forEach((sp) => {
+          cur[sp.r][sp.c] = sp.cell;
+        });
+
+        const droppedSet = applyGravity(cur, !isFinish);
+        setPopping(new Set());
+        setDropping(droppedSet);
+        setBoard(cur.map((r) => [...r]));
+        await new Promise((res) => setTimeout(res, 260));
+        setDropping(new Set());
+        pivot = undefined;
+      }
+
       setBusy(false);
+      checkPostTurnState(cur, isFinish, level);
     },
-    [goalTarget, sfx, spawnBurst]
+    [addFloat, checkPostTurnState, finishPhase, level, levelGoal, levelScore, sfx, spawnBurst]
   );
 
   const attemptSwap = useCallback(
     async (r1: number, c1: number, r2: number, c2: number) => {
-      if (busy) return;
+      if (busy || clearSummary) return;
       if (r2 < 0 || r2 >= SIZE || c2 < 0 || c2 >= SIZE) return;
       if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
+
+      const a = board[r1][c1];
+      const b = board[r2][c2];
+      if (!a || !b || a.stone || b.stone) {
+        sfx.invalid();
+        return;
+      }
 
       setBusy(true);
       setSelected(null);
       setHintCells(new Set());
       sfx.swap();
 
-      // Slide animation
       setSwapAnim({ r1, c1, r2, c2 });
       await new Promise((res) => setTimeout(res, 165));
 
       const swapped = board.map((row) => [...row]);
       [swapped[r1][c1], swapped[r2][c2]] = [swapped[r2][c2], swapped[r1][c1]];
 
-      if (findMatches(swapped).size === 0) {
-        // Invalid swap: smoothly slide back!
+      // Special 1: Color Blaster swapped with any gem -> clear all of that color!
+      if (a.special === "color" || b.special === "color") {
+        setSwapAnim(null);
+        setBoard(swapped);
+        sfx.colorBlast();
+        const cleared = new Set<string>([`${r1},${c1}`, `${r2},${c2}`]);
+        const targetColor = a.special === "color" ? b.type : a.type;
+        const bothColor = a.special === "color" && b.special === "color";
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            const cell = swapped[r][c];
+            if (!cell) continue;
+            if (bothColor || (!cell.stone && cell.type === targetColor)) {
+              cleared.add(`${r},${c}`);
+            }
+          }
+        }
+        await resolveBoard(swapped, cleared, [r2, c2], true);
+        return;
+      }
+
+      // Special 2: Bomb + Bomb -> 5x5 mega explosion (destroys stones too!)
+      if (a.special === "bomb" && b.special === "bomb") {
+        setSwapAnim(null);
+        setBoard(swapped);
+        sfx.bomb();
+        const cleared = new Set<string>();
+        for (let dr = -2; dr <= 2; dr++) {
+          for (let dc = -2; dc <= 2; dc++) {
+            const nr = r2 + dr;
+            const nc = c2 + dc;
+            if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && swapped[nr][nc]) {
+              cleared.add(`${nr},${nc}`);
+            }
+          }
+        }
+        await resolveBoard(swapped, cleared, [r2, c2], true);
+        return;
+      }
+
+      if (findMatchGroups(swapped).length === 0) {
         sfx.invalid();
         setSwapAnim(null);
         await new Promise((res) => setTimeout(res, 165));
@@ -495,13 +806,15 @@ export function Jewel2Game() {
 
       setSwapAnim(null);
       setBoard(swapped);
-      await resolveCascades(swapped);
+      await resolveBoard(swapped, undefined, [r2, c2]);
     },
-    [board, busy, resolveCascades, sfx]
+    [board, busy, clearSummary, resolveBoard, sfx]
   );
 
   const handlePointerDown = (r: number, c: number, e: React.PointerEvent) => {
-    if (busy) return;
+    if (busy || clearSummary) return;
+    const cell = board[r][c];
+    if (!cell || cell.stone) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = { r, c, x: e.clientX, y: e.clientY, triggered: false };
   };
@@ -517,20 +830,16 @@ export function Jewel2Game() {
     d.triggered = true;
     let nr = d.r;
     let nc = d.c;
-    if (Math.abs(dx) > Math.abs(dy)) {
-      nc += dx > 0 ? 1 : -1;
-    } else {
-      nr += dy > 0 ? 1 : -1;
-    }
+    if (Math.abs(dx) > Math.abs(dy)) nc += dx > 0 ? 1 : -1;
+    else nr += dy > 0 ? 1 : -1;
     attemptSwap(d.r, d.c, nr, nc);
   };
 
   const handlePointerUp = (r: number, c: number) => {
     const d = dragRef.current;
     dragRef.current = null;
-    if (!d || d.triggered || busy) return;
+    if (!d || d.triggered || busy || clearSummary) return;
 
-    // Fallback: click-to-select / click-adjacent-to-swap
     setHintCells(new Set());
     if (!selected) {
       sfx.select();
@@ -550,26 +859,37 @@ export function Jewel2Game() {
     }
   };
 
+  const handleNextLevel = () => {
+    const nextLv = level + 1;
+    setLevel(nextLv);
+    setBoard(createLevelBoard(nextLv));
+    setLevelScore(0);
+    setFinishPhase(false);
+    setClearSummary(null);
+    setSelected(null);
+    setHintCells(new Set());
+    sfx.levelUp();
+  };
+
+  const handleNewGame = () => {
+    setLevel(1);
+    setBoard(createLevelBoard(1));
+    setScore(0);
+    setLevelScore(0);
+    setFinishPhase(false);
+    setClearSummary(null);
+    setSelected(null);
+    setHintCells(new Set());
+    sfx.levelUp();
+  };
+
   const handleHint = () => {
-    if (busy) return;
+    if (busy || clearSummary) return;
     const move = findHintMove(board);
     if (move) {
       sfx.select();
       setHintCells(new Set([`${move[0]},${move[1]}`, `${move[2]},${move[3]}`]));
     }
-  };
-
-  const handleNewGame = () => {
-    setBoard(createInitialBoard());
-    setSelected(null);
-    setHintCells(new Set());
-    setPopping(new Set());
-    setDropping(new Set());
-    setSwapAnim(null);
-    setScore(0);
-    setLevel(1);
-    setGoals([0, 0, 0]);
-    sfx.levelUp();
   };
 
   const getSwapTransform = (r: number, c: number) => {
@@ -600,16 +920,15 @@ export function Jewel2Game() {
         .animate-score-up { animation: floatScoreUp 0.85s ease-out forwards; }
       `}</style>
 
-      {/* Subtle Starfield */}
       <div
         className="pointer-events-none absolute inset-0 opacity-45"
         style={{
           backgroundImage:
-            "radial-gradient(1.5px 1.5px at 18% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 78% 14%, #c4b5fd, transparent), radial-gradient(2px 2px at 42% 82%, #f9a8d4, transparent), radial-gradient(1px 1px at 88% 68%, #fff, transparent), radial-gradient(1.5px 1.5px at 12% 74%, #93c5fd, transparent)",
+            "radial-gradient(1.5px 1.5px at 18% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 78% 14%, #c4b5fd, transparent), radial-gradient(2px 2px at 42% 82%, #f9a8d4, transparent), radial-gradient(1px 1px at 88% 68%, #fff, transparent)",
         }}
       />
 
-      <div className="relative z-10 grid gap-5 lg:grid-cols-[210px_1fr] items-start">
+      <div className="relative z-10 grid gap-5 lg:grid-cols-[225px_1fr] items-start">
         {/* Left Cosmic HUD */}
         <div className="flex flex-col gap-3">
           <div className="rounded-2xl border border-violet-400/35 bg-indigo-950/75 p-4 text-center shadow-inner backdrop-blur-md">
@@ -617,35 +936,28 @@ export function Jewel2Game() {
             <div className="mt-1 text-3xl font-black tracking-tight text-white drop-shadow">
               {score.toLocaleString()}
             </div>
-            <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200">
+            <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200">
               <Sparkles className="h-3 w-3 text-amber-300" />
               Level {level}
             </div>
           </div>
 
-          {/* Jewel Goals */}
-          <div className="rounded-2xl border border-violet-400/30 bg-indigo-950/70 p-3.5 space-y-2.5 backdrop-blur-md">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-violet-300">Jewel Goals</div>
-            {[
-              { type: 0, val: goals[0], bar: "from-rose-500 to-pink-400" },
-              { type: 1, val: goals[1], bar: "from-blue-500 to-cyan-400" },
-              { type: 4, val: goals[2], bar: "from-fuchsia-500 to-purple-400" },
-            ].map((g) => (
-              <div key={g.type} className="flex items-center gap-2.5">
-                <div className="h-7 w-7 shrink-0">
-                  <GemSvg type={g.type} />
-                </div>
-                <div className="relative h-5 flex-1 overflow-hidden rounded-full bg-slate-950/80 ring-1 ring-violet-400/30">
-                  <div
-                    className={`h-full bg-gradient-to-r ${g.bar} transition-all duration-300`}
-                    style={{ width: `${Math.min(100, (g.val / goalTarget) * 100)}%` }}
-                  />
-                  <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-white drop-shadow">
-                    {g.val}/{goalTarget}
-                  </span>
-                </div>
-              </div>
-            ))}
+          {/* Special Rules Guide */}
+          <div className="rounded-2xl border border-violet-400/30 bg-indigo-950/70 p-3.5 space-y-2 text-[11px] text-violet-100/90 backdrop-blur-md">
+            <div className="font-bold uppercase tracking-wider text-violet-300">특수 규칙</div>
+            <div className="flex items-start gap-2">
+              <Bomb className="h-4 w-4 shrink-0 text-amber-300 mt-0.5" />
+              <span><b>4개 매치</b>: ★폭탄 생성 (3×3 폭발, 돌 파괴 가능)</span>
+            </div>
+            <div className="flex items-start gap-2">
+              <Flame className="h-4 w-4 shrink-0 text-fuchsia-300 mt-0.5" />
+              <span><b>5개 매치</b>: 프리즘 생성 (원하는 색과 교환 시 전체 제거)</span>
+            </div>
+            <div className="rounded-xl bg-violet-900/50 px-2.5 py-1.5 text-[10.5px] text-cyan-200">
+              {finishPhase
+                ? "🔥 피니시 단계! 새 보석이 안 나옵니다. 남은 보석을 최대한 비우세요!"
+                : "게이지 100% 달성 시 보석 생성이 멈추고 빈 공간 보너스로 정산됩니다."}
+            </div>
           </div>
 
           {/* Action Buttons */}
@@ -675,33 +987,39 @@ export function Jewel2Game() {
               {muted ? "음소거" : "사운드"}
             </button>
           </div>
-          <p className="text-center text-[11px] text-violet-300/80">
-            보석을 드래그하거나 클릭해 교환하세요
-          </p>
         </div>
 
         {/* Right Board Area */}
         <div className="flex flex-col items-center gap-3">
           {/* Top Level Progress Bar */}
           <div className="w-full max-w-[520px] space-y-1">
-            <div className="flex items-center justify-between text-xs font-bold text-violet-200 px-1">
-              <span>Level {level}</span>
-              <span>{progressPct}%</span>
+            <div className="flex items-center justify-between text-xs font-bold px-1">
+              <span className={finishPhase ? "text-amber-300 animate-pulse" : "text-violet-200"}>
+                {finishPhase ? `✨ Level ${level} 피니시 단계 (보석 생성 중단)` : `Level ${level} 진행도`}
+              </span>
+              <span className="text-violet-200">{progressPct}%</span>
             </div>
             <div className="h-3.5 w-full overflow-hidden rounded-full border border-violet-400/40 bg-indigo-950/90 p-0.5">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-300 to-fuchsia-400 shadow-[0_0_12px_rgba(56,189,248,0.8)] transition-all duration-300"
+                className={`h-full rounded-full transition-all duration-300 ${
+                  finishPhase
+                    ? "bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 shadow-[0_0_14px_rgba(251,191,36,0.9)]"
+                    : "bg-gradient-to-r from-cyan-400 via-sky-300 to-fuchsia-400 shadow-[0_0_12px_rgba(56,189,248,0.8)]"
+                }`}
                 style={{ width: `${Math.max(4, progressPct)}%` }}
               />
             </div>
           </div>
 
-          {/* 8x8 Jewel Board + Canvas Particle Overlay */}
+          {/* 8x8 Jewel Board */}
           <div className="relative w-full max-w-[520px] aspect-square rounded-3xl border-2 border-violet-400/50 bg-[#170d47]/90 p-2.5 shadow-[0_0_40px_rgba(124,58,237,0.45),inset_0_0_24px_rgba(15,10,50,0.9)] touch-none">
             <div className="grid h-full w-full grid-cols-8 grid-rows-8 gap-1">
               {board.map((row, r) =>
-                row.map((gem, c) => {
+                row.map((cell, c) => {
                   const key = `${r},${c}`;
+                  if (!cell) {
+                    return <div key={key} className="rounded-xl bg-indigo-950/20" />;
+                  }
                   const isSel = selected?.[0] === r && selected?.[1] === c;
                   const isHint = hintCells.has(key);
                   const isPop = popping.has(key);
@@ -715,24 +1033,29 @@ export function Jewel2Game() {
                       onPointerMove={handlePointerMove}
                       onPointerUp={() => handlePointerUp(r, c)}
                       style={{ transform: swapTransform }}
-                      className={`relative flex items-center justify-center rounded-xl p-1 cursor-grab active:cursor-grabbing transition-all duration-150 ${
+                      className={`relative flex items-center justify-center rounded-xl p-1 transition-all duration-150 ${
+                        cell.stone
+                          ? "cursor-not-allowed bg-slate-900/70"
+                          : "cursor-grab active:cursor-grabbing"
+                      } ${
                         isSel
                           ? "bg-violet-400/35 ring-2 ring-amber-300 scale-110 z-10 shadow-[0_0_18px_rgba(251,191,36,0.7)]"
                           : isHint
                           ? "bg-cyan-400/25 ring-2 ring-cyan-300 animate-pulse"
-                          : "bg-indigo-950/45 hover:bg-violet-800/40"
+                          : !cell.stone
+                          ? "bg-indigo-950/45 hover:bg-violet-800/40"
+                          : ""
                       } ${isPop ? "scale-125 opacity-0 duration-200" : "opacity-100"} ${
                         isDrop ? "animate-jewel-drop" : ""
                       }`}
                     >
-                      <GemSvg type={gem} />
+                      <GemSvg cell={cell} />
                     </button>
                   );
                 })
               )}
             </div>
 
-            {/* Canvas Particle Layer */}
             <canvas
               ref={canvasRef}
               width={520}
@@ -740,7 +1063,6 @@ export function Jewel2Game() {
               className="pointer-events-none absolute inset-0 h-full w-full rounded-3xl"
             />
 
-            {/* Floating Score Popups */}
             {floats.map((f) => (
               <div
                 key={f.id}
@@ -748,12 +1070,48 @@ export function Jewel2Game() {
                 style={{
                   left: `${((f.c + 0.5) / SIZE) * 100}%`,
                   top: `${((f.r + 0.5) / SIZE) * 100}%`,
-                  fontSize: f.combo > 1 ? "1.35rem" : "1.05rem",
+                  fontSize: f.combo > 1 ? "1.3rem" : "1.05rem",
                 }}
               >
                 {f.text}
               </div>
             ))}
+
+            {/* Level Clear Overlay */}
+            {clearSummary && (
+              <div className="absolute inset-0 z-30 flex items-center justify-center rounded-3xl bg-slate-950/80 p-6 backdrop-blur-md">
+                <div className="w-full max-w-xs rounded-3xl border border-amber-400/40 bg-gradient-to-b from-indigo-900 to-slate-950 p-6 text-center shadow-2xl space-y-4">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300">
+                    <Trophy className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black text-white">
+                      Level {clearSummary.level} 클리어!
+                    </h2>
+                    {clearSummary.perfectClear && (
+                      <p className="mt-1 text-xs font-bold text-amber-300">✨ 퍼펙트 올 클리어!</p>
+                    )}
+                  </div>
+                  <div className="rounded-2xl bg-black/40 p-3.5 text-sm space-y-1.5">
+                    <div className="flex justify-between text-slate-300">
+                      <span>비어있는 공간</span>
+                      <span className="font-bold text-cyan-300">{clearSummary.emptyCount}칸</span>
+                    </div>
+                    <div className="flex justify-between text-slate-300">
+                      <span>빈 공간 보너스</span>
+                      <span className="font-bold text-amber-300">+{clearSummary.emptyBonus.toLocaleString()}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleNextLevel}
+                    className="w-full rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 py-3 text-sm font-black text-slate-950 shadow-lg hover:from-amber-300 hover:to-orange-400 transition"
+                  >
+                    Level {clearSummary.level + 1} 도전하기 →
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
