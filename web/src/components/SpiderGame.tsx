@@ -222,7 +222,15 @@ export function SpiderGame() {
   };
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-emerald-700/50 bg-[radial-gradient(ellipse_at_center,_#1f7a44_0%,_#115e32_60%,_#0a3d20_100%)] shadow-2xl">
+    <div
+      className="overflow-hidden rounded-3xl border border-emerald-700/60 shadow-2xl"
+      style={{
+        backgroundImage:
+          "radial-gradient(ellipse at 50% 35%, rgba(28,138,82,0.22), rgba(4,30,18,0.68)), url('/games/freecell/img/table_felt.jpg')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}
+    >
       {/* Top HUD */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-black/40 px-5 py-3 text-xs sm:text-sm font-bold text-white backdrop-blur-xs">
         <div className="flex items-center gap-3">
@@ -247,19 +255,19 @@ export function SpiderGame() {
           </div>
         )}
 
-        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 sm:gap-2 min-h-[420px]">
+        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 sm:gap-2 min-h-[460px]">
           {state.columns.map((col, colIdx) => (
             <div
               key={colIdx}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleCardClick(colIdx, col.length)}
-              className="flex flex-col items-center"
+              className="flex flex-col items-center w-full"
             >
               {col.length === 0 ? (
                 <button
                   type="button"
                   onClick={() => handleCardClick(colIdx, 0)}
-                  className="h-20 w-14 sm:h-24 sm:w-[68px] rounded-xl border-2 border-dashed border-emerald-300/25 bg-black/10 text-[10px] text-emerald-200/40"
+                  className="w-full aspect-[5/7] rounded-lg sm:rounded-xl border-2 border-dashed border-emerald-200/25 bg-black/10 text-[10px] text-emerald-100/40"
                 >
                   빈칸
                 </button>
@@ -267,7 +275,8 @@ export function SpiderGame() {
                 col.map((card, cardIdx) => (
                   <div
                     key={card.id}
-                    style={{ marginTop: cardIdx === 0 ? 0 : card.faceUp ? -56 : -68 }}
+                    className="w-full"
+                    style={{ marginTop: cardIdx === 0 ? 0 : card.faceUp ? "-105%" : "-120%" }}
                   >
                     <CardView
                       card={card}
