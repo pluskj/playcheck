@@ -170,6 +170,50 @@ export function SpiderGame() {
     setSel(null);
   };
 
+  const handleDoubleClick = (colIdx: number, cardIdx: number) => {
+    const col = state.columns[colIdx];
+    const moving = col.slice(cardIdx);
+    if (moving.length === 0 || !moving[0].faceUp) return;
+    for (let i = 0; i < moving.length - 1; i++) {
+      if (moving[i].rank !== moving[i + 1].rank + 1) return;
+    }
+
+    // Prefer a column whose top card is rank + 1, else an empty column
+    let targetCol = state.columns.findIndex(
+      (c, i) => i !== colIdx && c.length > 0 && c[c.length - 1].rank === moving[0].rank + 1
+    );
+    if (targetCol === -1) {
+      targetCol = state.columns.findIndex((c, i) => i !== colIdx && c.length === 0);
+    }
+    if (targetCol === -1) return;
+
+    setHistory((h) => [...h.slice(-29), state]);
+    playCardSfx(muted, "place", audioCtxRef);
+    setState((prev) => {
+      let completedAdd = 0;
+      const nextCols = prev.columns.map((c, idx) => {
+        if (idx === colIdx) {
+          const rest = c.slice(0, cardIdx);
+          if (rest.length > 0) rest[rest.length - 1] = { ...rest[rest.length - 1], faceUp: true };
+          return rest;
+        }
+        if (idx === targetCol) {
+          const res = checkCompleteRun([...c, ...moving]);
+          if (res.completed) completedAdd += 1;
+          return res.nextCol;
+        }
+        return c;
+      });
+      return {
+        ...prev,
+        columns: nextCols,
+        completedSets: prev.completedSets + completedAdd,
+        moves: prev.moves + 1,
+      };
+    });
+    setSel(null);
+  };
+
   const reset = () => {
     setSel(null);
     setHistory([]);
@@ -203,14 +247,19 @@ export function SpiderGame() {
           </div>
         )}
 
-        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 sm:gap-2 min-h-[400px]">
+        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 sm:gap-2 min-h-[420px]">
           {state.columns.map((col, colIdx) => (
-            <div key={colIdx} className="flex flex-col items-center">
+            <div
+              key={colIdx}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => handleCardClick(colIdx, col.length)}
+              className="flex flex-col items-center"
+            >
               {col.length === 0 ? (
                 <button
                   type="button"
                   onClick={() => handleCardClick(colIdx, 0)}
-                  className="h-16 w-11 sm:h-20 sm:w-14 rounded-xl border-2 border-dashed border-emerald-300/25 bg-black/10 text-[10px] text-emerald-200/40"
+                  className="h-20 w-14 sm:h-24 sm:w-[68px] rounded-xl border-2 border-dashed border-emerald-300/25 bg-black/10 text-[10px] text-emerald-200/40"
                 >
                   빈칸
                 </button>
@@ -218,13 +267,16 @@ export function SpiderGame() {
                 col.map((card, cardIdx) => (
                   <div
                     key={card.id}
-                    style={{ marginTop: cardIdx === 0 ? 0 : card.faceUp ? -50 : -60 }}
+                    style={{ marginTop: cardIdx === 0 ? 0 : card.faceUp ? -56 : -68 }}
                   >
                     <CardView
                       card={card}
                       small
+                      draggable={card.faceUp}
+                      onDragStart={() => card.faceUp && setSel({ col: colIdx, idx: cardIdx })}
                       selected={sel?.col === colIdx && sel.idx === cardIdx}
                       onClick={() => handleCardClick(colIdx, cardIdx)}
+                      onDoubleClick={() => card.faceUp && handleDoubleClick(colIdx, cardIdx)}
                     />
                   </div>
                 ))

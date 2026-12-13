@@ -173,6 +173,52 @@ export function FreeCellGame() {
     setSel(null);
   };
 
+  const handleDoubleClick = (from: "col" | "free", index: number) => {
+    const card =
+      from === "free"
+        ? state.freeCells[index]
+        : state.columns[index][state.columns[index].length - 1];
+    if (!card) return;
+
+    // 1. Try auto-moving to Foundation
+    const pile = state.foundations[card.suit];
+    if (card.rank === pile.length + 1) {
+      setHistory((h) => [...h.slice(-29), state]);
+      playCardSfx(muted, "place", audioCtxRef);
+      setState((prev) => {
+        const nextFree = [...prev.freeCells];
+        const nextCols = prev.columns.map((c) => [...c]);
+        if (from === "free") nextFree[index] = null;
+        else nextCols[index].pop();
+        return {
+          ...prev,
+          freeCells: nextFree,
+          columns: nextCols,
+          foundations: { ...prev.foundations, [card.suit]: [...prev.foundations[card.suit], card] },
+          moves: prev.moves + 1,
+        };
+      });
+      setSel(null);
+      return;
+    }
+
+    // 2. Otherwise, if from column, move to first empty FreeCell
+    if (from === "col") {
+      const emptyIdx = state.freeCells.findIndex((c) => c === null);
+      if (emptyIdx !== -1) {
+        setHistory((h) => [...h.slice(-29), state]);
+        playCardSfx(muted, "place", audioCtxRef);
+        setState((prev) => {
+          const nextFree = [...prev.freeCells];
+          const nextCols = prev.columns.map((c) => [...c]);
+          nextFree[emptyIdx] = nextCols[index].pop()!;
+          return { ...prev, freeCells: nextFree, columns: nextCols, moves: prev.moves + 1 };
+        });
+        setSel(null);
+      }
+    }
+  };
+
   const reset = () => {
     setSel(null);
     setHistory([]);
@@ -211,19 +257,29 @@ export function FreeCellGame() {
           <div className="flex gap-1.5 sm:gap-2.5">
             {state.freeCells.map((card, i) =>
               card ? (
-                <CardView
+                <div
                   key={card.id}
-                  card={card}
-                  small
-                  selected={sel?.from === "free" && sel.index === i}
-                  onClick={() => moveToFreeCell(i)}
-                />
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => moveToFreeCell(i)}
+                >
+                  <CardView
+                    card={card}
+                    small
+                    draggable
+                    onDragStart={() => setSel({ from: "free", index: i })}
+                    selected={sel?.from === "free" && sel.index === i}
+                    onClick={() => moveToFreeCell(i)}
+                    onDoubleClick={() => handleDoubleClick("free", i)}
+                  />
+                </div>
               ) : (
                 <button
                   key={i}
                   type="button"
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => moveToFreeCell(i)}
                   onClick={() => moveToFreeCell(i)}
-                  className="flex h-16 w-11 sm:h-20 sm:w-14 items-center justify-center rounded-xl border-2 border-emerald-300/30 bg-black/15 text-[10px] font-bold text-emerald-200/50 hover:border-amber-300"
+                  className="flex h-20 w-14 sm:h-24 sm:w-[68px] items-center justify-center rounded-xl border-2 border-emerald-300/30 bg-black/15 text-[10px] font-bold text-emerald-200/50 hover:border-amber-300"
                 >
                   FREE
                 </button>
@@ -236,13 +292,17 @@ export function FreeCellGame() {
               const pile = state.foundations[suit];
               const top = pile[pile.length - 1];
               return top ? (
-                <CardView key={suit} card={top} small onClick={() => moveToFoundation(suit)} />
+                <div key={suit} onDragOver={(e) => e.preventDefault()} onDrop={() => moveToFoundation(suit)}>
+                  <CardView card={top} small onClick={() => moveToFoundation(suit)} />
+                </div>
               ) : (
                 <button
                   key={suit}
                   type="button"
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => moveToFoundation(suit)}
                   onClick={() => moveToFoundation(suit)}
-                  className="flex h-16 w-11 sm:h-20 sm:w-14 items-center justify-center rounded-xl border-2 border-emerald-300/30 bg-black/15 text-2xl text-emerald-200/40 hover:border-amber-300"
+                  className="flex h-20 w-14 sm:h-24 sm:w-[68px] items-center justify-center rounded-xl border-2 border-emerald-300/30 bg-black/15 text-2xl text-emerald-200/40 hover:border-amber-300"
                 >
                   {suit === "S" ? "♠" : suit === "H" ? "♥" : suit === "D" ? "♦" : "♣"}
                 </button>
@@ -252,28 +312,39 @@ export function FreeCellGame() {
         </div>
 
         {/* 8 Columns */}
-        <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 min-h-[360px]">
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 min-h-[380px]">
           {state.columns.map((col, ci) => (
-            <div key={ci} className="flex flex-col items-center">
+            <div
+              key={ci}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => handleColClick(ci)}
+              className="flex flex-col items-center"
+            >
               {col.length === 0 ? (
                 <button
                   type="button"
                   onClick={() => handleColClick(ci)}
-                  className="h-16 w-11 sm:h-20 sm:w-14 rounded-xl border-2 border-dashed border-emerald-300/25 bg-black/10 text-[10px] text-emerald-200/40"
+                  className="h-20 w-14 sm:h-24 sm:w-[68px] rounded-xl border-2 border-dashed border-emerald-300/25 bg-black/10 text-[10px] text-emerald-200/40"
                 >
                   빈칸
                 </button>
               ) : (
-                col.map((card, idx) => (
-                  <div key={card.id} style={{ marginTop: idx === 0 ? 0 : -50 }}>
-                    <CardView
-                      card={card}
-                      small
-                      selected={sel?.from === "col" && sel.index === ci && idx === col.length - 1}
-                      onClick={() => handleColClick(ci)}
-                    />
-                  </div>
-                ))
+                col.map((card, idx) => {
+                  const isTop = idx === col.length - 1;
+                  return (
+                    <div key={card.id} style={{ marginTop: idx === 0 ? 0 : -56 }}>
+                      <CardView
+                        card={card}
+                        small
+                        draggable={isTop}
+                        onDragStart={() => isTop && setSel({ from: "col", index: ci })}
+                        selected={sel?.from === "col" && sel.index === ci && isTop}
+                        onClick={() => handleColClick(ci)}
+                        onDoubleClick={() => isTop && handleDoubleClick("col", ci)}
+                      />
+                    </div>
+                  );
+                })
               )}
             </div>
           ))}
