@@ -54,11 +54,12 @@ export default function RootLayout({
               <span className="text-lg">Solitaire Collection</span>
             </Link>
             <nav className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-              <Link href="/klondike/" className="rounded-md px-2.5 py-1.5 hover:bg-white/10 hover:text-white">Klondike</Link>
-              <Link href="/spider/" className="rounded-md px-2.5 py-1.5 hover:bg-white/10 hover:text-white">Spider</Link>
-              <Link href="/freecell/" className="rounded-md px-2.5 py-1.5 hover:bg-white/10 hover:text-white">FreeCell</Link>
-              <Link href="/pyramid/" className="rounded-md px-2.5 py-1.5 hover:bg-white/10 hover:text-white">Pyramid</Link>
-              <Link href="/tripeaks/" className="rounded-md px-2.5 py-1.5 hover:bg-white/10 hover:text-white">TriPeaks</Link>
+              <Link href="/spider/" className="rounded-md px-2.5 py-1.5 hover:bg-white/10 hover:text-white">스파이더</Link>
+              <Link href="/freecell/" className="rounded-md px-2.5 py-1.5 hover:bg-white/10 hover:text-white">프리셀</Link>
+              <Link href="/jewel/" className="rounded-md px-2.5 py-1.5 hover:bg-white/10 hover:text-white">쥬얼리2</Link>
+              <Link href="/2048/" className="rounded-md px-2.5 py-1.5 hover:bg-white/10 hover:text-white">2048</Link>
+              <Link href="/wordle/" className="rounded-md px-2.5 py-1.5 hover:bg-white/10 hover:text-white">단어퀴즈</Link>
+              <Link href="/reaction/" className="rounded-md px-2.5 py-1.5 hover:bg-white/10 hover:text-white">반응속도</Link>
             </nav>
           </div>
         </header>

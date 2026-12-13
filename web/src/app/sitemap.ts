@@ -7,7 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
   return [
     { url: `${SITE_URL}/`, lastModified: now, changeFrequency: "weekly", priority: 1.0 },
-    ...["klondike", "spider", "freecell", "pyramid", "tripeaks"].map((g) => ({
+    ...["spider", "freecell", "jewel", "2048", "wordle", "reaction", "klondike", "pyramid", "tripeaks"].map((g) => ({
       url: `${SITE_URL}/${g}/`,
       lastModified: now,
       changeFrequency: "weekly" as const,

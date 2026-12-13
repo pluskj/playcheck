@@ -22,11 +22,11 @@ export function CardView({
       <button
         type="button"
         onClick={onClick}
-        className={`relative select-none rounded-lg border border-blue-400/40 bg-gradient-to-br from-blue-700 to-indigo-900 shadow-sm ${
-          small ? "h-16 w-11" : "h-20 w-14 sm:h-24 sm:w-16"
+        className={`relative select-none rounded-xl border border-sky-300/40 bg-gradient-to-br from-blue-600 via-indigo-700 to-slate-900 shadow-md transition hover:brightness-110 ${
+          small ? "h-16 w-11 sm:h-20 sm:w-14" : "h-22 w-15 sm:h-26 sm:w-18"
         } ${className}`}
       >
-        <div className="m-1 h-[calc(100%-8px)] rounded border border-blue-300/30 bg-[radial-gradient(circle_at_center,_rgba(255,255,255,0.18)_1px,_transparent_1px)] bg-[length:6px_6px]" />
+        <div className="m-1 h-[calc(100%-8px)] rounded-lg border border-sky-200/30 bg-[radial-gradient(circle_at_center,_rgba(255,255,255,0.22)_1px,_transparent_1px)] bg-[length:6px_6px]" />
       </button>
     );
   }
@@ -39,22 +39,22 @@ export function CardView({
     <button
       type="button"
       onClick={onClick}
-      className={`relative flex flex-col justify-between select-none rounded-lg border bg-white p-1.5 text-left shadow-sm transition ${
+      className={`relative flex flex-col justify-between select-none rounded-xl border bg-gradient-to-b from-white to-slate-50 p-1.5 text-left shadow-[0_4px_10px_rgba(0,0,0,0.35)] transition ${
         selected
-          ? "border-amber-400 ring-2 ring-amber-400 -translate-y-1"
-          : "border-slate-300 hover:border-blue-400"
+          ? "border-amber-400 ring-2 ring-amber-400 -translate-y-1.5 shadow-[0_8px_18px_rgba(251,191,36,0.35)]"
+          : "border-slate-300/90 hover:border-sky-400 hover:-translate-y-0.5"
       } ${red ? "text-rose-600" : "text-slate-900"} ${
-        small ? "h-16 w-11 text-xs" : "h-20 w-14 sm:h-24 sm:w-16 text-sm"
+        small ? "h-16 w-11 sm:h-20 sm:w-14 text-xs" : "h-22 w-15 sm:h-26 sm:w-18 text-sm"
       } ${className}`}
     >
-      <div className="flex items-center justify-between leading-none font-bold">
+      <div className="flex items-center justify-between leading-none font-extrabold tracking-tight">
         <span>{label}</span>
-        <span>{sym}</span>
+        <span className="text-[11px]">{sym}</span>
       </div>
-      <div className="text-center text-lg sm:text-2xl leading-none">{sym}</div>
-      <div className="flex items-center justify-between leading-none font-bold rotate-180">
+      <div className="text-center text-xl sm:text-2xl leading-none drop-shadow-xs">{sym}</div>
+      <div className="flex items-center justify-between leading-none font-extrabold tracking-tight rotate-180">
         <span>{label}</span>
-        <span>{sym}</span>
+        <span className="text-[11px]">{sym}</span>
       </div>
     </button>
   );
