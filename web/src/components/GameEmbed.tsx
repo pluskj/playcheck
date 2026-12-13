@@ -65,8 +65,7 @@ export function GameEmbed({
 
         <div
           ref={containerRef}
-          className="relative w-full bg-[#09291b]"
-          style={{ height: minHeight }}
+          className="relative h-[72vh] min-h-[500px] w-full bg-[#09291b] sm:h-[780px]"
         >
           <iframe
             src={src}

@@ -65,10 +65,10 @@ export default function HomePage() {
         <span className="inline-block rounded-full bg-amber-400/20 border border-amber-400/30 px-3.5 py-1 text-xs font-bold text-amber-300">
           설치 · 로그인 없이 100% 무료 플레이
         </span>
-        <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
-          스파이더 · 프리셀 · 쥬얼리2 & 두뇌게임 아케이드
+        <h1 className="break-keep text-2xl font-extrabold tracking-tight text-white sm:text-5xl">
+          Game Collection — 스파이더 · 프리셀 · 쥬얼리2
         </h1>
-        <p className="mx-auto max-w-2xl text-sm text-slate-300 sm:text-base">
+        <p className="mx-auto max-w-2xl break-keep text-sm text-slate-300 sm:text-base">
           클래식 Microsoft 스타일 카드·보석 퍼즐부터 2048, 한국어 단어 퀴즈, 반응속도 테스트까지
           브라우저에서 바로 즐기세요.
         </p>
