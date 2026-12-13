@@ -69,8 +69,8 @@ export default function HomePage() {
           Game Collection — 스파이더 · 프리셀 · 쥬얼리2
         </h1>
         <p className="mx-auto max-w-2xl break-keep text-sm text-slate-300 sm:text-base">
-          클래식 Microsoft 스타일 카드·보석 퍼즐부터 2048, 한국어 단어 퀴즈, 반응속도 테스트까지
-          브라우저에서 바로 즐기세요.
+          클래식 스파이더·프리셀·쥬얼리2부터 스도쿠, 틀린그림 찾기, 사자성어·속담 지식 퀴즈까지
+          PC와 모바일 브라우저에서 바로 즐기세요.
         </p>
       </section>
 
