@@ -2,188 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Eye, Lightbulb, Maximize2, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from "lucide-react";
-
-type PropKind = "butterfly" | "star" | "lantern" | "bird" | "flower" | "balloon" | "moon" | "heart" | "leaf" | "sparkle";
-
-interface DiffItem {
-  id: string;
-  x: number; // 0..400
-  y: number; // 0..300
-  r: number;
-  kind: PropKind;
-  color: string;
-  label: string;
-}
-
-interface StageDef {
-  id: number;
-  title: string;
-  image: string;
-  filter?: string;
-  diffs: DiffItem[];
-}
-
-const STAGE_META: { title: string; image: string; filter?: string }[] = [
-  { title: "별빛 호수 캠핑장", image: "/images/spot/stage1.jpg" },
-  { title: "지중해 햇살 테라스 카페", image: "/images/spot/stage2.jpg" },
-  { title: "가을 한옥 단풍 정원", image: "/images/spot/stage3.jpg" },
-  { title: "겨울 오로라 눈마을", image: "/images/spot/stage4.jpg" },
-  { title: "파리 베이커리 골목", image: "/images/spot/stage5.jpg" },
-  { title: "서울 봄 벚꽃 공원", image: "/images/spot/stage6.jpg" },
-  { title: "깊은 밤 캠핑장 (심화)", image: "/images/spot/stage1.jpg", filter: "saturate(1.2) contrast(1.06)" },
-  { title: "노을빛 지중해 테라스", image: "/images/spot/stage2.jpg", filter: "sepia(0.18) saturate(1.25)" },
-  { title: "황혼의 한옥 연못", image: "/images/spot/stage3.jpg", filter: "hue-rotate(-10deg) contrast(1.08)" },
-  { title: "푸른 새벽 눈마을", image: "/images/spot/stage4.jpg", filter: "hue-rotate(15deg) brightness(1.05)" },
-  { title: "오후의 파리 골목", image: "/images/spot/stage5.jpg", filter: "sepia(0.15) contrast(1.06)" },
-  { title: "석양 벚꽃 피크닉", image: "/images/spot/stage6.jpg", filter: "saturate(1.3) hue-rotate(-8deg)" },
-  { title: "은하수 산장 캠프", image: "/images/spot/stage1.jpg", filter: "hue-rotate(20deg) saturate(1.15)" },
-  { title: "에메랄드 해안 카페", image: "/images/spot/stage2.jpg", filter: "hue-rotate(-14deg) saturate(1.2)" },
-  { title: "붉은 단풍 돌다리", image: "/images/spot/stage3.jpg", filter: "saturate(1.35) brightness(0.97)" },
-  { title: "별똥별 겨울 마을", image: "/images/spot/stage4.jpg", filter: "contrast(1.12) saturate(1.2)" },
-  { title: "꽃향기 파리 빵집", image: "/images/spot/stage5.jpg", filter: "saturate(1.25) brightness(1.04)" },
-  { title: "봄바람 벚꽃 호수", image: "/images/spot/stage6.jpg", filter: "contrast(1.06) brightness(1.03)" },
-  { title: "마스터 챌린지 · 밤하늘", image: "/images/spot/stage1.jpg", filter: "contrast(1.15) saturate(1.3)" },
-  { title: "파이널 스테이지 · 한옥", image: "/images/spot/stage3.jpg", filter: "sepia(0.12) contrast(1.12) saturate(1.25)" },
-];
-
-const PROP_POOL: { kind: PropKind; color: string; label: string }[] = [
-  { kind: "butterfly", color: "#fbbf24", label: "황금 나비" },
-  { kind: "lantern", color: "#fb923c", label: "불빛 랜턴" },
-  { kind: "bird", color: "#f8fafc", label: "하얀 새" },
-  { kind: "flower", color: "#f43f5e", label: "붉은 꽃" },
-  { kind: "star", color: "#fde047", label: "반짝이는 별" },
-  { kind: "balloon", color: "#38bdf8", label: "하늘 풍선" },
-  { kind: "leaf", color: "#ef4444", label: "단풍잎" },
-  { kind: "sparkle", color: "#e879f9", label: "보라 빛방울" },
-  { kind: "moon", color: "#fef08a", label: "작은 초승달" },
-  { kind: "heart", color: "#fb7185", label: "숨은 하트" },
-];
-
-// Deterministic well-spaced 5 points per stage (20 stages)
-const STAGES: StageDef[] = STAGE_META.map((meta, idx) => {
-  const seed = (idx + 1) * 37;
-  const zones: [number, number][] = [
-    [68 + ((seed * 3) % 55), 55 + ((seed * 5) % 45)],
-    [285 + ((seed * 7) % 65), 52 + ((seed * 11) % 50)],
-    [175 + ((seed * 13) % 55), 130 + ((seed * 3) % 45)],
-    [72 + ((seed * 17) % 65), 215 + ((seed * 7) % 48)],
-    [280 + ((seed * 19) % 72), 210 + ((seed * 5) % 52)],
-  ];
-  const radius = idx >= 12 ? 22 : 26;
-  const diffs: DiffItem[] = zones.map(([x, y], i) => {
-    const p = PROP_POOL[(idx * 3 + i * 2) % PROP_POOL.length];
-    return {
-      id: `s${idx + 1}-d${i + 1}`,
-      x,
-      y,
-      r: radius,
-      kind: p.kind,
-      color: p.color,
-      label: p.label,
-    };
-  });
-  return { id: idx + 1, ...meta, diffs };
-});
-
-function renderProp(d: DiffItem) {
-  const { x, y, kind, color } = d;
-  switch (kind) {
-    case "butterfly":
-      return (
-        <g transform={`translate(${x},${y})`} opacity="0.92">
-          <ellipse cx="-6" cy="-4" rx="7" ry="5" fill={color} transform="rotate(-20)" />
-          <ellipse cx="6" cy="-4" rx="7" ry="5" fill={color} transform="rotate(20)" />
-          <ellipse cx="-5" cy="4" rx="5" ry="4" fill="#fde68a" />
-          <ellipse cx="5" cy="4" rx="5" ry="4" fill="#fde68a" />
-          <rect x="-1" y="-7" width="2" height="14" rx="1" fill="#1e293b" />
-        </g>
-      );
-    case "lantern":
-      return (
-        <g transform={`translate(${x},${y})`}>
-          <circle r="16" fill={color} opacity="0.28" />
-          <rect x="-6" y="-8" width="12" height="16" rx="4" fill={color} stroke="#fef08a" strokeWidth="1.5" />
-          <circle r="3.5" fill="#ffffff" opacity="0.9" />
-        </g>
-      );
-    case "bird":
-      return (
-        <path
-          d={`M${x - 11},${y + 2} Q${x - 4},${y - 8} ${x},${y} Q${x + 4},${y - 8} ${x + 11},${y + 2}`}
-          fill="none"
-          stroke={color}
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-      );
-    case "flower":
-      return (
-        <g transform={`translate(${x},${y})`}>
-          {[0, 72, 144, 216, 288].map((deg) => (
-            <circle
-              key={deg}
-              cx={Math.cos((deg * Math.PI) / 180) * 6}
-              cy={Math.sin((deg * Math.PI) / 180) * 6}
-              r="4.5"
-              fill={color}
-            />
-          ))}
-          <circle r="3.5" fill="#fef08a" />
-        </g>
-      );
-    case "star":
-      return (
-        <polygon
-          transform={`translate(${x},${y})`}
-          points="0,-11 3,-3 11,-3 5,2 7,10 0,5 -7,10 -5,2 -11,-3 -3,-3"
-          fill={color}
-          stroke="#ffffff"
-          strokeWidth="1"
-        />
-      );
-    case "balloon":
-      return (
-        <g transform={`translate(${x},${y})`}>
-          <ellipse cx="0" cy="-3" rx="8" ry="10" fill={color} stroke="#ffffff" strokeWidth="1" />
-          <line x1="0" y1="7" x2="0" y2="18" stroke="#e2e8f0" strokeWidth="1.2" />
-        </g>
-      );
-    case "leaf":
-      return (
-        <path
-          transform={`translate(${x},${y}) rotate(-25)`}
-          d="M0,-10 C8,-6 8,6 0,10 C-8,6 -8,-6 0,-10 Z"
-          fill={color}
-          stroke="#fef08a"
-          strokeWidth="1"
-        />
-      );
-    case "moon":
-      return (
-        <g transform={`translate(${x},${y})`}>
-          <circle r="9" fill={color} />
-          <circle cx="4" cy="-2" r="7.5" fill="#1e1b4b" opacity="0.85" />
-        </g>
-      );
-    case "heart":
-      return (
-        <path
-          transform={`translate(${x},${y}) scale(0.75)`}
-          d="M0,8 C-12,-2 -12,-12 -5,-12 C-1,-12 0,-8 0,-8 C0,-8 1,-12 5,-12 C12,-12 12,-2 0,8 Z"
-          fill={color}
-          stroke="#ffffff"
-          strokeWidth="1.2"
-        />
-      );
-    default:
-      return (
-        <g transform={`translate(${x},${y})`}>
-          <circle r="11" fill={color} opacity="0.3" />
-          <polygon points="0,-9 2.5,-2.5 9,0 2.5,2.5 0,9 -2.5,2.5 -9,0 -2.5,-2.5" fill="#ffffff" />
-        </g>
-      );
-  }
-}
+import { SPOT_STAGES } from "@/lib/spotStages";
 
 export function SpotDiffGame() {
   const [stageIdx, setStageIdx] = useState(0);
@@ -197,14 +16,14 @@ export function SpotDiffGame() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("spot_cleared_v2");
+      const saved = localStorage.getItem("spot_cleared_v3");
       if (saved) setClearedStages(JSON.parse(saved));
     } catch {
       // ignore
     }
   }, []);
 
-  const stage = STAGES[stageIdx];
+  const stage = SPOT_STAGES[stageIdx];
   const cleared = found.size === stage.diffs.length;
 
   const toggleFullscreen = () => {
@@ -262,7 +81,7 @@ export function SpotDiffGame() {
         const updated = [...clearedStages, stage.id];
         setClearedStages(updated);
         try {
-          localStorage.setItem("spot_cleared_v2", JSON.stringify(updated));
+          localStorage.setItem("spot_cleared_v3", JSON.stringify(updated));
         } catch {
           // ignore
         }
@@ -295,10 +114,10 @@ export function SpotDiffGame() {
         <div className="space-y-0.5">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-300">
             <Sparkles className="h-3.5 w-3.5" />
-            STAGE {stage.id} / 20 · {stage.title}
+            STAGE {stage.id} / {SPOT_STAGES.length} · {stage.title}
           </div>
           <p className="text-[11px] text-slate-400">
-            완료한 스테이지 {clearedStages.length}/20 · 숨은 다른 점 5곳을 찾아 클릭하세요
+            완료한 스테이지 {clearedStages.length}/{SPOT_STAGES.length} · 두 그림의 자연스럽게 바뀐 5곳을 찾아 클릭하세요
           </p>
         </div>
 
@@ -345,24 +164,27 @@ export function SpotDiffGame() {
           </div>
           <button
             type="button"
-            onClick={() => switchStage((stageIdx + 1) % STAGES.length)}
+            onClick={() => switchStage((stageIdx + 1) % SPOT_STAGES.length)}
             className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-4 py-1.5 text-xs font-black text-slate-950"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            {stageIdx + 1 < STAGES.length ? `스테이지 ${stage.id + 1} 도전 →` : "처음부터 다시"}
+            {stageIdx + 1 < SPOT_STAGES.length ? `스테이지 ${stage.id + 1} 도전 →` : "처음부터 다시"}
           </button>
         </div>
       )}
 
-      {/* Side-by-side High-Res Illustrated Panels */}
+      {/* Side-by-side Real Pixel-Edited Image Panels (ZERO SVG stickers) */}
       <div className="grid gap-4 sm:grid-cols-2">
-        {[false, true].map((isRight) => (
+        {[
+          { isRight: false, src: stage.imageA, label: "원본 그림" },
+          { isRight: true, src: stage.imageB, label: "다른 그림" },
+        ].map((panel) => (
           <div
-            key={String(isRight)}
+            key={panel.label}
             className="overflow-hidden rounded-2xl border border-white/15 bg-slate-950 shadow-2xl"
           >
             <div className="flex items-center justify-between bg-white/5 px-3.5 py-2 text-[11px] font-bold text-slate-300">
-              <span>{isRight ? "다른 그림" : "원본 그림"}</span>
+              <span>{panel.label}</span>
               <span className="text-sky-300/80">터치 / 클릭</span>
             </div>
             <svg
@@ -371,15 +193,13 @@ export function SpotDiffGame() {
               className="w-full h-auto cursor-crosshair block"
             >
               <image
-                href={stage.image}
+                href={panel.src}
                 x="0"
                 y="0"
                 width="400"
                 height="300"
                 preserveAspectRatio="xMidYMid slice"
-                style={stage.filter ? { filter: stage.filter } : undefined}
               />
-              {isRight && stage.diffs.map((d) => <g key={d.id}>{renderProp(d)}</g>)}
               {stage.diffs.map((d) => {
                 const isFound = found.has(d.id);
                 const isHint = hintId === d.id;
@@ -389,7 +209,7 @@ export function SpotDiffGame() {
                     key={`mark-${d.id}`}
                     cx={d.x}
                     cy={d.y}
-                    r={d.r * 0.85}
+                    r={d.r * 0.9}
                     fill="none"
                     stroke={isFound ? "#34d399" : "#fbbf24"}
                     strokeWidth={isFound ? 4 : 3}
@@ -427,7 +247,7 @@ export function SpotDiffGame() {
       <div className="border-t border-white/10 pt-4 space-y-2.5">
         <div className="text-xs font-bold text-slate-400">전체 20 스테이지 선택</div>
         <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
-          {STAGES.map((st, i) => {
+          {SPOT_STAGES.map((st, i) => {
             const isDone = clearedStages.includes(st.id);
             const isCurrent = stageIdx === i;
             return (
