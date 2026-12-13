@@ -83,7 +83,14 @@ function useSoundEffects(muted: boolean) {
   }, [muted]);
 
   const playTone = useCallback(
-    (freq: number, dur: number, type: OscillatorType = "sine", vol = 0.16, delay = 0) => {
+    (
+      freq: number,
+      dur: number,
+      type: OscillatorType = "sine",
+      vol = 0.16,
+      delay = 0,
+      endFreq?: number
+    ) => {
       const ctx = getCtx();
       if (!ctx) return;
       const now = ctx.currentTime + delay;
@@ -91,51 +98,109 @@ function useSoundEffects(muted: boolean) {
       const gain = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(vol, now);
+      if (endFreq !== undefined) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+      }
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + dur);
+      osc.stop(now + dur + 0.02);
+    },
+    [getCtx]
+  );
+
+  const playNoise = useCallback(
+    (
+      dur: number,
+      vol = 0.2,
+      filterType: BiquadFilterType = "lowpass",
+      startFreq = 1200,
+      endFreq = 200,
+      delay = 0
+    ) => {
+      const ctx = getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const sampleCount = Math.floor(ctx.sampleRate * dur);
+      const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(startFreq, now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + dur + 0.02);
     },
     [getCtx]
   );
 
   return {
-    select: () => playTone(660, 0.09, "triangle", 0.12),
+    select: () => {
+      playTone(740, 0.08, "sine", 0.12, 0, 920);
+      playTone(1480, 0.06, "triangle", 0.05, 0.01);
+    },
     swap: () => {
-      playTone(440, 0.08, "sine", 0.1);
-      playTone(554, 0.1, "sine", 0.1, 0.06);
+      playNoise(0.1, 0.07, "bandpass", 900, 1800, 0);
+      playTone(380, 0.09, "sine", 0.09, 0, 560);
     },
     invalid: () => {
-      playTone(210, 0.12, "sawtooth", 0.08);
-      playTone(165, 0.16, "sawtooth", 0.08, 0.09);
+      playTone(210, 0.12, "sawtooth", 0.09, 0, 150);
+      playTone(155, 0.16, "triangle", 0.1, 0.09, 110);
     },
     match: (combo: number) => {
-      const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+      // Crystalline jewel shatter + ascending harmonic chime
+      const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
       const base = scale[Math.min(combo - 1, scale.length - 1)];
-      playTone(base, 0.22, "triangle", 0.15, 0);
-      playTone(base * 1.25, 0.26, "sine", 0.13, 0.07);
-      playTone(base * 1.5, 0.32, "sine", 0.11, 0.14);
+      playNoise(0.14, 0.11, "highpass", 4200, 1800, 0);
+      playTone(base, 0.24, "triangle", 0.16, 0);
+      playTone(base * 2, 0.22, "sine", 0.11, 0.02);
+      playTone(base * 1.25, 0.28, "sine", 0.14, 0.06);
+      playTone(base * 1.5, 0.34, "sine", 0.12, 0.11);
+      playTone(base * 3, 0.16, "sine", 0.06, 0.08);
     },
     bomb: () => {
-      playTone(120, 0.4, "sawtooth", 0.2, 0);
-      playTone(75, 0.48, "triangle", 0.22, 0.05);
-      playTone(420, 0.18, "sine", 0.1, 0.08);
+      // Deep sub-bass boom + lowpass explosion roar + crystal debris crackle
+      playTone(150, 0.55, "sine", 0.34, 0, 32);
+      playTone(95, 0.45, "triangle", 0.24, 0.02, 28);
+      playNoise(0.55, 0.32, "lowpass", 1600, 140, 0);
+      playNoise(0.28, 0.16, "bandpass", 3200, 900, 0.05);
+      playNoise(0.22, 0.12, "highpass", 4500, 2200, 0.12);
     },
     colorBlast: () => {
-      [523, 659, 784, 1046, 1318, 1568].forEach((f, i) =>
-        playTone(f, 0.28, "triangle", 0.14, i * 0.06)
-      );
+      // Cosmic laser whoosh + shimmering rainbow arpeggio
+      playNoise(0.45, 0.18, "bandpass", 600, 4800, 0);
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093].forEach((f, i) => {
+        playTone(f, 0.32, "triangle", 0.13, i * 0.045);
+        playTone(f * 1.5, 0.22, "sine", 0.07, i * 0.045 + 0.02);
+      });
     },
     bonusEarn: () => {
-      playTone(880, 0.16, "sine", 0.14, 0);
-      playTone(1174.66, 0.24, "triangle", 0.15, 0.08);
+      [783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) =>
+        playTone(f, 0.24, "sine", 0.13, i * 0.055)
+      );
     },
     levelUp: () => {
-      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) =>
-        playTone(f, 0.34, "triangle", 0.16, i * 0.09)
-      );
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => {
+        playTone(f, 0.38, "triangle", 0.16, i * 0.085);
+        playTone(f * 2, 0.26, "sine", 0.07, i * 0.085 + 0.02);
+      });
     },
   };
 }
