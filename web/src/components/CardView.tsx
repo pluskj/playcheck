@@ -101,7 +101,7 @@ export function CardView({
       } ${red ? "text-[#dc1428]" : "text-[#111827]"} ${sizeCls} ${className}`}
     >
       {/* Top-left vertical rank + suit (Microsoft Solitaire style) */}
-      <div className="absolute top-1 left-1 sm:top-1.5 sm:left-1.5 flex flex-col items-center leading-none z-10">
+      <div className="absolute top-1 left-1 sm:top-1.5 sm:left-1.5 flex flex-col items-center leading-none">
         <span className="text-[12px] sm:text-[16px] lg:text-[18px] font-black tracking-tighter">
           {label}
         </span>
@@ -109,7 +109,7 @@ export function CardView({
       </div>
 
       {/* Bottom-right inverted rank + suit */}
-      <div className="absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 flex flex-col items-center leading-none rotate-180 z-10">
+      <div className="absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 flex flex-col items-center leading-none rotate-180">
         <span className="text-[12px] sm:text-[16px] lg:text-[18px] font-black tracking-tighter">
           {label}
         </span>

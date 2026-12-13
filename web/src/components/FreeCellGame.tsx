@@ -339,8 +339,8 @@ export function FreeCellGame() {
                   return (
                     <div
                       key={card.id}
-                      className="w-full"
-                      style={{ marginTop: idx === 0 ? 0 : "-105%" }}
+                      className="relative w-full"
+                      style={{ marginTop: idx === 0 ? 0 : "-105%", zIndex: idx + 1 }}
                     >
                       <CardView
                         card={card}

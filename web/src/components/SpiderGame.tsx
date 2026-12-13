@@ -275,8 +275,8 @@ export function SpiderGame() {
                 col.map((card, cardIdx) => (
                   <div
                     key={card.id}
-                    className="w-full"
-                    style={{ marginTop: cardIdx === 0 ? 0 : card.faceUp ? "-105%" : "-120%" }}
+                    className="relative w-full"
+                    style={{ marginTop: cardIdx === 0 ? 0 : card.faceUp ? "-105%" : "-120%", zIndex: cardIdx + 1 }}
                   >
                     <CardView
                       card={card}
