@@ -1421,7 +1421,7 @@ export function Jewel2Game() {
   return (
     <div
       ref={rootRef}
-      className="relative overflow-hidden rounded-3xl border border-indigo-400/30 bg-[radial-gradient(ellipse_at_top,#2a1668_0%,#120a33_55%,#09051c_100%)] p-4 sm:p-6 shadow-[0_24px_70px_rgba(12,6,48,0.85)] select-none"
+      className="relative flex items-center justify-center overflow-hidden rounded-3xl border border-indigo-400/30 bg-[radial-gradient(ellipse_at_top,#2a1668_0%,#120a33_55%,#09051c_100%)] p-4 sm:p-6 shadow-[0_24px_70px_rgba(12,6,48,0.85)] select-none"
     >
       <style>{`
         @keyframes jewelDrop {
@@ -1462,7 +1462,7 @@ export function Jewel2Game() {
         }}
       />
 
-      <div className="relative z-10 grid gap-5 lg:grid-cols-[225px_1fr] items-start">
+      <div className="relative z-10 mx-auto w-full max-w-[920px] grid gap-6 lg:grid-cols-[235px_1fr] items-center">
         {/* Left Cosmic HUD */}
         <div className="flex flex-col gap-3">
           <div className="rounded-2xl border border-violet-400/35 bg-indigo-950/75 p-4 text-center shadow-inner backdrop-blur-md">
@@ -1658,7 +1658,7 @@ export function Jewel2Game() {
         {/* Right Board Area */}
         <div className="flex flex-col items-center gap-3">
           {/* Top Level Progress Bar */}
-          <div className="w-full max-w-[520px] space-y-1">
+          <div className="w-full max-w-[min(76vh,600px)] space-y-1">
             <div className="flex items-center justify-between text-xs font-bold px-1">
               <span className={finishPhase ? "text-amber-300 animate-pulse" : "text-violet-200"}>
                 {finishPhase ? `✨ Level ${level} 피니시 단계 (남은 보석 정리)` : `Level ${level}`}
@@ -1679,7 +1679,7 @@ export function Jewel2Game() {
 
           {/* 8x8 Jewel Board */}
           <div
-            className={`relative w-full max-w-[520px] aspect-square rounded-3xl border-2 bg-[radial-gradient(circle_at_50%_30%,#27166e_0%,#130a3b_75%,#0b0626_100%)] p-3 shadow-[0_0_55px_rgba(139,92,246,0.5),inset_0_0_28px_rgba(12,7,45,0.95)] touch-none transition ${
+            className={`relative w-full max-w-[min(76vh,600px)] aspect-square rounded-3xl border-2 bg-[radial-gradient(circle_at_50%_30%,#27166e_0%,#130a3b_75%,#0b0626_100%)] p-3 shadow-[0_0_55px_rgba(139,92,246,0.5),inset_0_0_28px_rgba(12,7,45,0.95)] touch-none transition ${
               activeBonusIdx !== null ? "border-amber-300 ring-2 ring-amber-400/50" : "border-violet-300/50"
             } ${boardShake ? "animate-board-shake" : ""}`}
           >
