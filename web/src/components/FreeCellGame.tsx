@@ -24,7 +24,7 @@ function initFreeCell(): FreeCellState {
   };
 }
 
-function playCardSfx(muted: boolean, type: "pick" | "place" | "win", ctxRef: React.MutableRefObject<AudioContext | null>) {
+function playCardSfx(muted: boolean, type: "pick" | "place" | "win" | "invalid", ctxRef: React.MutableRefObject<AudioContext | null>) {
   if (muted || typeof window === "undefined") return;
   try {
     if (!ctxRef.current) {
@@ -34,6 +34,21 @@ function playCardSfx(muted: boolean, type: "pick" | "place" | "win", ctxRef: Rea
     const ctx = ctxRef.current;
     if (ctx.state === "suspended") ctx.resume();
     const now = ctx.currentTime;
+
+    if (type === "invalid") {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(115, now + 0.14);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+      return;
+    }
 
     if (type === "win") {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
@@ -97,6 +112,13 @@ export function FreeCellGame() {
   const [history, setHistory] = useState<FreeCellState[]>([]);
   const [sel, setSel] = useState<{ from: "free" | "col"; index: number; cardIdx?: number } | null>(null);
   const [hintTarget, setHintTarget] = useState<{ from: "free" | "col"; index: number; text: string } | null>(null);
+  const [shakeId, setShakeId] = useState<string | null>(null);
+
+  const triggerShake = (cardId: string) => {
+    playCardSfx(muted, "invalid", audioCtxRef);
+    setShakeId(cardId);
+    setTimeout(() => setShakeId((cur) => (cur === cardId ? null : cur)), 320);
+  };
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -377,6 +399,7 @@ export function FreeCellGame() {
           setSel(null);
           return;
         }
+        triggerShake(moving[0].id);
         return;
       }
     }
@@ -460,8 +483,10 @@ export function FreeCellGame() {
           return { ...prev, freeCells: nextFree, columns: nextCols, moves: prev.moves + 1 };
         });
         setSel(null);
+        return;
       }
     }
+    triggerShake(card.id);
   };
 
   const findBestHint = (): { from: "free" | "col"; index: number; text: string } | null => {
@@ -561,6 +586,15 @@ export function FreeCellGame() {
         backgroundPosition: "center",
       }}
     >
+      <style>{`
+        @keyframes cardShake {
+          0%, 100% { transform: translateX(0); }
+          20% { transform: translateX(-6px); }
+          40% { transform: translateX(6px); }
+          60% { transform: translateX(-4px); }
+          80% { transform: translateX(4px); }
+        }
+      `}</style>
       {/* Top Microsoft-style HUD */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-black/40 px-5 py-3 text-xs sm:text-sm font-bold text-white backdrop-blur-xs">
         <div className="flex items-center gap-3">
@@ -738,6 +772,7 @@ export function FreeCellGame() {
                         }
                         selected={isSelected}
                         hinted={isHinted}
+                        shaking={shakeId === card.id}
                         onClick={() => handleColClick(ci, idx)}
                         onDoubleClick={() => canDragStack && handleDoubleClick("col", ci, idx)}
                       />
