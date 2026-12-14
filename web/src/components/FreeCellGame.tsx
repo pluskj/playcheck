@@ -24,7 +24,12 @@ function initFreeCell(): FreeCellState {
   };
 }
 
-function playCardSfx(muted: boolean, type: "pick" | "place" | "win" | "invalid", ctxRef: React.MutableRefObject<AudioContext | null>) {
+function playCardSfx(
+  muted: boolean,
+  type: "pick" | "place" | "multi" | "auto" | "win" | "invalid",
+  ctxRef: React.MutableRefObject<AudioContext | null>,
+  rankBoost = 0
+) {
   if (muted || typeof window === "undefined") return;
   try {
     if (!ctxRef.current) {
@@ -34,6 +39,47 @@ function playCardSfx(muted: boolean, type: "pick" | "place" | "win" | "invalid",
     const ctx = ctxRef.current;
     if (ctx.state === "suspended") ctx.resume();
     const now = ctx.currentTime;
+
+    const triggerSnap = (delay: number, pitchMult = 1, vol = 0.28) => {
+      const t = now + delay;
+      const dur = 0.058;
+      const samples = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, samples, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < samples; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (samples * 0.28));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(2800 * pitchMult, t);
+      filter.frequency.exponentialRampToValueAtTime(950 * pitchMult, t + dur);
+      filter.Q.value = 1.4;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(t);
+
+      // Soft felt thump
+      const thump = ctx.createOscillator();
+      const tg = ctx.createGain();
+      thump.type = "sine";
+      thump.frequency.setValueAtTime(185 * pitchMult, t);
+      thump.frequency.exponentialRampToValueAtTime(68, t + 0.05);
+      tg.gain.setValueAtTime(0.15, t);
+      tg.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+      thump.connect(tg);
+      tg.connect(ctx.destination);
+      thump.start(t);
+      thump.stop(t + 0.06);
+    };
 
     if (type === "invalid") {
       const osc = ctx.createOscillator();
@@ -51,57 +97,46 @@ function playCardSfx(muted: boolean, type: "pick" | "place" | "win" | "invalid",
     }
 
     if (type === "win") {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = "triangle";
         osc.frequency.setValueAtTime(f, now + i * 0.08);
         g.gain.setValueAtTime(0.16, now + i * 0.08);
-        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.32);
         osc.connect(g);
         g.connect(ctx.destination);
         osc.start(now + i * 0.08);
-        osc.stop(now + i * 0.08 + 0.32);
+        osc.stop(now + i * 0.08 + 0.34);
       });
       return;
     }
 
-    // Crisp paper-card "착 / 탁" snap using short filtered white noise + soft felt thump
-    const dur = type === "pick" ? 0.045 : 0.065;
-    const samples = Math.floor(ctx.sampleRate * dur);
-    const buf = ctx.createBuffer(1, samples, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < samples; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (samples * 0.35));
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(type === "pick" ? 2400 : 1500, now);
-    filter.Q.value = 1.2;
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(type === "pick" ? 0.22 : 0.3, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-    noise.start(now);
-
-    if (type === "place") {
-      const thump = ctx.createOscillator();
-      const tg = ctx.createGain();
-      thump.type = "sine";
-      thump.frequency.setValueAtTime(165, now);
-      thump.frequency.exponentialRampToValueAtTime(65, now + 0.055);
-      tg.gain.setValueAtTime(0.16, now);
-      tg.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-      thump.connect(tg);
-      tg.connect(ctx.destination);
-      thump.start(now);
-      thump.stop(now + 0.065);
+    if (type === "multi") {
+      // Crisp "차-자-작" 3-card ruffle snap!
+      triggerSnap(0, 0.92, 0.22);
+      triggerSnap(0.042, 1.05, 0.26);
+      triggerSnap(0.084, 1.18, 0.3);
+      return;
     }
+
+    if (type === "auto") {
+      // Crisp "착!" + subtle rising crystal ping for auto-foundation
+      triggerSnap(0, 1 + rankBoost * 0.04, 0.28);
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520 + rankBoost * 45, now);
+      g.gain.setValueAtTime(0.07, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
+      return;
+    }
+
+    triggerSnap(0, type === "pick" ? 1.25 : 1.0, type === "pick" ? 0.2 : 0.3);
   } catch {
     // ignore
   }
@@ -183,7 +218,8 @@ export function FreeCellGame() {
     if (!best) return;
 
     const id = setTimeout(() => {
-      playCardSfx(muted, "place", audioCtxRef);
+      playCardSfx(muted, "auto", audioCtxRef, best!.card.rank);
+      markMoved(best!.card.id);
       setState((prev) => {
         const nextFree = [...prev.freeCells];
         const nextCols = prev.columns.map((c) => [...c]);
@@ -381,7 +417,8 @@ export function FreeCellGame() {
         });
         if (matchCol !== -1) {
           setHistory((h) => [...h.slice(-29), state]);
-          playCardSfx(muted, "place", audioCtxRef);
+          playCardSfx(muted, "multi", audioCtxRef);
+          markMoved(moving[moving.length - 1].id);
           setState((prev) => {
             const nextCols = prev.columns.map((c) => [...c]);
             nextCols[index] = nextCols[index].slice(0, start);
@@ -395,7 +432,8 @@ export function FreeCellGame() {
         const emptyCol = state.columns.findIndex((c, ci) => ci !== index && c.length === 0);
         if (emptyCol !== -1 && start > 0 && moving.length <= maxSupermove(true)) {
           setHistory((h) => [...h.slice(-29), state]);
-          playCardSfx(muted, "place", audioCtxRef);
+          playCardSfx(muted, "multi", audioCtxRef);
+          markMoved(moving[moving.length - 1].id);
           setState((prev) => {
             const nextCols = prev.columns.map((c) => [...c]);
             nextCols[index] = nextCols[index].slice(0, start);
@@ -708,7 +746,7 @@ export function FreeCellGame() {
               const top = pile[pile.length - 1];
               return top ? (
                 <div key={suit} onDragOver={(e) => e.preventDefault()} onDrop={() => moveToFoundation(suit)} className="w-full">
-                  <CardView card={top} small onClick={() => moveToFoundation(suit)} />
+                  <CardView card={top} small justPlaced={justMovedId === top.id} onClick={() => moveToFoundation(suit)} />
                 </div>
               ) : (
                 <button
