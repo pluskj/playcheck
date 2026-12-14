@@ -1462,10 +1462,34 @@ export function Jewel2Game() {
         }}
       />
 
-      <div className="relative z-10 mx-auto w-full max-w-[920px] grid gap-6 lg:grid-cols-[235px_1fr] items-center">
-        {/* Left Cosmic HUD */}
-        <div className="flex flex-col gap-3">
-          <div className="rounded-2xl border border-violet-400/35 bg-indigo-950/75 p-4 text-center shadow-inner backdrop-blur-md">
+      <div className="relative z-10 mx-auto w-full max-w-[920px] grid gap-4 lg:gap-6 lg:grid-cols-[235px_1fr] items-center">
+        {/* Mobile-only compact top HUD so the 8x8 board fits on the first screen without scrolling! */}
+        <div className="flex lg:hidden items-center justify-between gap-2 rounded-2xl border border-violet-400/35 bg-indigo-950/80 px-3.5 py-2.5 backdrop-blur-md">
+          <div className="flex items-center gap-2.5">
+            <div>
+              <div className="text-[10px] font-bold uppercase text-violet-300 leading-none">Score</div>
+              <div className="text-lg font-black text-white leading-tight">{score.toLocaleString()}</div>
+            </div>
+            <span className="rounded-full bg-violet-500/25 px-2 py-0.5 text-[11px] font-bold text-violet-200">
+              Lv.{level}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={handleHint} className="rounded-xl bg-violet-900/70 p-2 text-amber-300" title="힌트">
+              <Lightbulb className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={handleNewGame} className="rounded-xl bg-violet-900/70 p-2 text-cyan-300" title="새 게임">
+              <RotateCcw className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={() => setMuted((m) => !m)} className="rounded-xl bg-violet-900/70 p-2 text-emerald-300" title="사운드">
+              {muted ? <VolumeX className="h-4 w-4 text-rose-300" /> : <Volume2 className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Left Cosmic HUD (Desktop: left column, Mobile: compact below board via order-2) */}
+        <div className="order-2 lg:order-1 flex flex-col gap-3">
+          <div className="hidden lg:block rounded-2xl border border-violet-400/35 bg-indigo-950/75 p-4 text-center shadow-inner backdrop-blur-md">
             <div className="text-xs font-semibold uppercase tracking-widest text-violet-300">Score</div>
             <div className="mt-1 text-3xl font-black tracking-tight text-white drop-shadow">
               {score.toLocaleString()}
@@ -1506,7 +1530,7 @@ export function Jewel2Game() {
               <div className="flex items-center justify-between text-[11px] font-bold text-cyan-300 mb-1.5">
                 <span>Bonus Jewels</span>
               </div>
-              <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-950/70 p-2 ring-1 ring-violet-400/25">
+              <div className="grid grid-cols-9 lg:grid-cols-3 gap-1.5 rounded-xl bg-slate-950/70 p-2 ring-1 ring-violet-400/25">
                 {Array.from({ length: 9 }).map((_, idx) => {
                   const gemType = bonusTray[idx];
                   const isActive = activeBonusIdx === idx;
@@ -1536,8 +1560,8 @@ export function Jewel2Game() {
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="grid grid-cols-4 gap-1.5">
+          {/* Action Buttons (Desktop only; mobile uses compact top bar) */}
+          <div className="hidden lg:grid grid-cols-4 gap-1.5">
             <button
               type="button"
               onClick={handleNewGame}
@@ -1655,8 +1679,8 @@ export function Jewel2Game() {
           )}
         </div>
 
-        {/* Right Board Area */}
-        <div className="flex flex-col items-center gap-3">
+        {/* Right Board Area (Desktop: right column, Mobile: immediately visible at top via order-1) */}
+        <div className="order-1 lg:order-2 flex flex-col items-center gap-3">
           {/* Top Level Progress Bar */}
           <div className="w-full max-w-[min(76vh,600px)] space-y-1">
             <div className="flex items-center justify-between text-xs font-bold px-1">

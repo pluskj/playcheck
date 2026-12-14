@@ -34,8 +34,10 @@ export default function RootLayout({
     process.env.NEXT_PUBLIC_ADSENSE_ID || "ca-pub-5710532873615835";
 
   return (
-    <html lang="ko">
+    <html lang="ko" style={{ colorScheme: "dark" }}>
       <head>
+        <meta name="color-scheme" content="dark" />
+        <meta name="supported-color-schemes" content="dark" />
         {adsenseId && (
           <script
             async
