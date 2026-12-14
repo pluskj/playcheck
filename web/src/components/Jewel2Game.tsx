@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Lightbulb, Maximize2, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from "lucide-react";
+import { Award, Lightbulb, Maximize2, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from "lucide-react";
 
 const SIZE = 8;
 const BONUS_THRESHOLD = 8; // 8 gems cleared of a color -> 1 Bonus Jewel in tray
@@ -70,6 +70,13 @@ interface LevelClearSummary {
   emptyCount: number;
   emptyBonus: number;
   perfectClear: boolean;
+}
+
+interface JewelRankEntry {
+  nickname: string;
+  score: number;
+  level: number;
+  date: string;
 }
 
 const GEM_COLORS = ["#ff3b6b", "#2986ff", "#1fe066", "#ffd629", "#d946ef", "#22d3ee"];
@@ -529,6 +536,10 @@ export function Jewel2Game() {
   const [levelScore, setLevelScore] = useState(0);
   const [finishPhase, setFinishPhase] = useState(false);
   const [clearSummary, setClearSummary] = useState<LevelClearSummary | null>(null);
+  const [gameOver, setGameOver] = useState(false);
+  const [rankings, setRankings] = useState<JewelRankEntry[]>([]);
+  const [nickname, setNickname] = useState("플레이어");
+  const [scoreSaved, setScoreSaved] = useState(false);
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [floats, setFloats] = useState<FloatingScore[]>([]);
@@ -558,6 +569,17 @@ export function Jewel2Game() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else el.requestFullscreen().catch(() => {});
   };
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("jewel2_rankings_v1");
+      if (saved) setRankings(JSON.parse(saved));
+      const savedNick = localStorage.getItem("jewel2_nickname_v1");
+      if (savedNick) setNickname(savedNick);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -844,16 +866,13 @@ export function Jewel2Game() {
       }
 
       if (!isFinish && !hasMove) {
-        const colors = gemCountForLevel(curLevel);
-        const reshuffled = curBoard.map((row) =>
-          row.map((cell) =>
-            cell && !cell.stone && cell.special === "none"
-              ? makeGem(Math.floor(Math.random() * colors))
-              : cell
-          )
-        );
-        setBoard(reshuffled);
-        addFloat(3.5, 3.5, "이동할 수가 없어\n보석을 자동 셔플합니다", 2);
+        if (bonusTrayRef.current.length > 0) {
+          addFloat(3.5, 3.5, "이동할 수가 없습니다!\nBonus Jewels를 사용하세요", 2);
+          return;
+        }
+        sfx.invalid();
+        setGameOver(true);
+        setScoreSaved(false);
       }
     },
     [addFloat, sfx]
@@ -1334,6 +1353,27 @@ export function Jewel2Game() {
     setTimeout(() => sfx.introCascade(), 180);
   };
 
+  const handleSaveScore = () => {
+    if (scoreSaved) return;
+    const entry: JewelRankEntry = {
+      nickname: nickname.trim() || "플레이어",
+      score,
+      level,
+      date: new Date().toLocaleDateString("ko-KR"),
+    };
+    const next = [...rankings, entry]
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10);
+    setRankings(next);
+    setScoreSaved(true);
+    try {
+      localStorage.setItem("jewel2_rankings_v1", JSON.stringify(next));
+      localStorage.setItem("jewel2_nickname_v1", entry.nickname);
+    } catch {
+      // ignore
+    }
+  };
+
   const handleNewGame = () => {
     setLevel(1);
     setBoard(createLevelBoard(1));
@@ -1341,10 +1381,13 @@ export function Jewel2Game() {
     setLevelScore(0);
     colorCountsRef.current = [0, 0, 0, 0, 0, 0];
     setColorCounts([0, 0, 0, 0, 0, 0]);
+    bonusTrayRef.current = [];
     setBonusTray([]);
     setActiveBonusIdx(null);
     setFinishPhase(false);
     setClearSummary(null);
+    setGameOver(false);
+    setScoreSaved(false);
     setSelected(null);
     setHintCells(new Set());
     setIntroWave(true);
@@ -1533,7 +1576,89 @@ export function Jewel2Game() {
               <Maximize2 className="h-4 w-4 text-violet-200" />
               전체화면
             </button>
+            {/* Game Over + Score Save Overlay */}
+            {gameOver && (
+              <div className="absolute inset-0 z-30 flex items-center justify-center rounded-3xl bg-slate-950/85 p-6 backdrop-blur-md">
+                <div className="w-full max-w-xs rounded-3xl border border-rose-400/40 bg-gradient-to-b from-indigo-950 to-slate-950 p-6 text-center shadow-2xl space-y-4">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-300">
+                    <Trophy className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black text-white">게임 오버!</h2>
+                    <p className="mt-1 text-xs text-slate-300">더 이상 이동할 수 있는 보석이 없습니다.</p>
+                  </div>
+                  <div className="rounded-2xl bg-black/40 p-3.5 text-sm space-y-1.5">
+                    <div className="flex justify-between text-slate-300">
+                      <span>도달 레벨</span>
+                      <span className="font-bold text-violet-300">Level {level}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-300">
+                      <span>최종 점수</span>
+                      <span className="font-black text-amber-300">{score.toLocaleString()}점</span>
+                    </div>
+                  </div>
+                  {!scoreSaved ? (
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        maxLength={12}
+                        value={nickname}
+                        onChange={(e) => setNickname(e.target.value)}
+                        placeholder="닉네임 입력"
+                        className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-center text-xs text-white focus:border-amber-400 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSaveScore}
+                        className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 py-2.5 text-xs font-black text-slate-950 shadow-lg hover:brightness-110 transition"
+                      >
+                        🏆 랭킹에 기록하기
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl bg-emerald-500/20 py-2 text-xs font-bold text-emerald-300">
+                      ✓ 랭킹에 기록되었습니다!
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleNewGame}
+                    className="w-full rounded-xl border border-white/15 bg-white/10 py-2.5 text-xs font-bold text-white hover:bg-white/20 transition"
+                  >
+                    새 게임 시작하기
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
+
+          {/* Ranking Leaderboard */}
+          {rankings.length > 0 && (
+            <div className="w-full max-w-[520px] rounded-2xl border border-violet-400/25 bg-indigo-950/65 p-4 space-y-2 backdrop-blur-md">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+                <Award className="h-4 w-4" />
+                Jewel 2 명예의 전당 TOP {Math.min(5, rankings.length)}
+              </div>
+              <div className="divide-y divide-white/5 text-xs">
+                {rankings.slice(0, 5).map((r, i) => (
+                  <div key={`${r.nickname}-${r.score}-${i}`} className="flex items-center justify-between py-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="w-7 font-black text-amber-300">
+                        {i === 0 ? "👑 1위" : `${i + 1}위`}
+                      </span>
+                      <span className="font-bold text-white">{r.nickname}</span>
+                      <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] text-violet-200">
+                        Lv.{r.level}
+                      </span>
+                    </div>
+                    <span className="font-mono font-black text-amber-300">
+                      {r.score.toLocaleString()}점
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Board Area */}
@@ -1696,7 +1821,89 @@ export function Jewel2Game() {
                 </div>
               </div>
             )}
+            {/* Game Over + Score Save Overlay */}
+            {gameOver && (
+              <div className="absolute inset-0 z-30 flex items-center justify-center rounded-3xl bg-slate-950/85 p-6 backdrop-blur-md">
+                <div className="w-full max-w-xs rounded-3xl border border-rose-400/40 bg-gradient-to-b from-indigo-950 to-slate-950 p-6 text-center shadow-2xl space-y-4">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-300">
+                    <Trophy className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black text-white">게임 오버!</h2>
+                    <p className="mt-1 text-xs text-slate-300">더 이상 이동할 수 있는 보석이 없습니다.</p>
+                  </div>
+                  <div className="rounded-2xl bg-black/40 p-3.5 text-sm space-y-1.5">
+                    <div className="flex justify-between text-slate-300">
+                      <span>도달 레벨</span>
+                      <span className="font-bold text-violet-300">Level {level}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-300">
+                      <span>최종 점수</span>
+                      <span className="font-black text-amber-300">{score.toLocaleString()}점</span>
+                    </div>
+                  </div>
+                  {!scoreSaved ? (
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        maxLength={12}
+                        value={nickname}
+                        onChange={(e) => setNickname(e.target.value)}
+                        placeholder="닉네임 입력"
+                        className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-center text-xs text-white focus:border-amber-400 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSaveScore}
+                        className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 py-2.5 text-xs font-black text-slate-950 shadow-lg hover:brightness-110 transition"
+                      >
+                        🏆 랭킹에 기록하기
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl bg-emerald-500/20 py-2 text-xs font-bold text-emerald-300">
+                      ✓ 랭킹에 기록되었습니다!
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleNewGame}
+                    className="w-full rounded-xl border border-white/15 bg-white/10 py-2.5 text-xs font-bold text-white hover:bg-white/20 transition"
+                  >
+                    새 게임 시작하기
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
+
+          {/* Ranking Leaderboard */}
+          {rankings.length > 0 && (
+            <div className="w-full max-w-[520px] rounded-2xl border border-violet-400/25 bg-indigo-950/65 p-4 space-y-2 backdrop-blur-md">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+                <Award className="h-4 w-4" />
+                Jewel 2 명예의 전당 TOP {Math.min(5, rankings.length)}
+              </div>
+              <div className="divide-y divide-white/5 text-xs">
+                {rankings.slice(0, 5).map((r, i) => (
+                  <div key={`${r.nickname}-${r.score}-${i}`} className="flex items-center justify-between py-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="w-7 font-black text-amber-300">
+                        {i === 0 ? "👑 1위" : `${i + 1}위`}
+                      </span>
+                      <span className="font-bold text-white">{r.nickname}</span>
+                      <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] text-violet-200">
+                        Lv.{r.level}
+                      </span>
+                    </div>
+                    <span className="font-mono font-black text-amber-300">
+                      {r.score.toLocaleString()}점
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
