@@ -113,6 +113,12 @@ export function FreeCellGame() {
   const [sel, setSel] = useState<{ from: "free" | "col"; index: number; cardIdx?: number } | null>(null);
   const [hintTarget, setHintTarget] = useState<{ from: "free" | "col"; index: number; text: string } | null>(null);
   const [shakeId, setShakeId] = useState<string | null>(null);
+  const [justMovedId, setJustMovedId] = useState<string | null>(null);
+
+  const markMoved = (cardId: string) => {
+    setJustMovedId(cardId);
+    setTimeout(() => setJustMovedId((cur) => (cur === cardId ? null : cur)), 260);
+  };
 
   const triggerShake = (cardId: string) => {
     playCardSfx(muted, "invalid", audioCtxRef);
@@ -594,6 +600,10 @@ export function FreeCellGame() {
           60% { transform: translateX(-4px); }
           80% { transform: translateX(4px); }
         }
+        @keyframes cardArrive {
+          0% { transform: translateY(-16px) scale(1.06); }
+          100% { transform: translateY(0) scale(1); }
+        }
       `}</style>
       {/* Top Microsoft-style HUD */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-black/40 px-5 py-3 text-xs sm:text-sm font-bold text-white backdrop-blur-xs">
@@ -678,8 +688,9 @@ export function FreeCellGame() {
                     draggable
                     onDragStart={() => setSel({ from: "free", index: i })}
                     selected={sel?.from === "free" && sel.index === i}
-                    onClick={() => moveToFreeCell(i)}
-                    onDoubleClick={() => handleDoubleClick("free", i)}
+                    justPlaced={justMovedId === card.id}
+                    shaking={shakeId === card.id}
+                    onClick={() => handleDoubleClick("free", i)}
                   />
                 </div>
               ) : (
@@ -772,9 +783,9 @@ export function FreeCellGame() {
                         }
                         selected={isSelected}
                         hinted={isHinted}
+                        justPlaced={justMovedId === card.id}
                         shaking={shakeId === card.id}
-                        onClick={() => handleColClick(ci, idx)}
-                        onDoubleClick={() => canDragStack && handleDoubleClick("col", ci, idx)}
+                        onClick={() => (canDragStack ? handleDoubleClick("col", ci, idx) : triggerShake(card.id))}
                       />
                     </div>
                   );

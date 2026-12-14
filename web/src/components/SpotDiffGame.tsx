@@ -53,6 +53,7 @@ export function SpotDiffGame() {
   const [hintId, setHintId] = useState<string | null>(null);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [wrongClicks, setWrongClicks] = useState(0);
+  const [wrongMark, setWrongMark] = useState<{ x: number; y: number } | null>(null);
   const [timeLeft, setTimeLeft] = useState(getStageTimeLimit(1));
   const [lastScore, setLastScore] = useState<{ score: number; elapsed: number; grade: "S" | "A" | "B" | "C" } | null>(null);
   const [muted, setMuted] = useState(false);
@@ -188,6 +189,8 @@ export function SpotDiffGame() {
     } else {
       playSfx(false);
       setWrongClicks((w) => w + 1);
+      setWrongMark({ x, y });
+      setTimeout(() => setWrongMark(null), 550);
       setTimeLeft((t) => Math.max(0, t - 5)); // -5s penalty on wrong click
     }
   };
@@ -223,6 +226,17 @@ export function SpotDiffGame() {
       ref={rootRef}
       className="rounded-[2rem] border border-sky-400/25 bg-gradient-to-b from-[#101c36] to-[#080f20] p-4 sm:p-7 shadow-[0_24px_65px_rgba(0,0,0,0.6)] space-y-5"
     >
+      <style>{`
+        @keyframes drawHandCircle {
+          from { stroke-dashoffset: 260; }
+          to { stroke-dashoffset: 0; }
+        }
+        @keyframes wrongPop {
+          0% { transform: scale(0.5); opacity: 0; }
+          25% { transform: scale(1.25); opacity: 1; }
+          100% { transform: scale(0.95); opacity: 0; }
+        }
+      `}</style>
       {/* Top Status Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
@@ -370,20 +384,48 @@ export function SpotDiffGame() {
                 const isFound = found.has(d.id);
                 const isHint = hintId === d.id;
                 if (!isFound && !isHint) return null;
-                return (
+                const rx = d.r * 0.95;
+                const ry = d.r * 0.88;
+                // Organic hand-drawn circle SVG path
+                const handPath = `M ${d.x - rx * 0.85} ${d.y - ry * 0.35} C ${d.x - rx * 0.6} ${d.y - ry * 1.15}, ${d.x + rx * 0.95} ${d.y - ry * 1.05}, ${d.x + rx * 0.92} ${d.y + ry * 0.05} C ${d.x + rx * 0.88} ${d.y + ry * 1.1}, ${d.x - rx * 0.88} ${d.y + ry * 1.05}, ${d.x - rx * 0.92} ${d.y - ry * 0.1} C ${d.x - rx * 0.94} ${d.y - ry * 0.55}, ${d.x - rx * 0.5} ${d.y - ry * 0.85}, ${d.x - rx * 0.2} ${d.y - ry * 0.9}`;
+                return isFound ? (
+                  <path
+                    key={`mark-${d.id}`}
+                    d={handPath}
+                    fill="none"
+                    stroke="#34d399"
+                    strokeWidth={4.2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray="260"
+                    style={{
+                      animation: "drawHandCircle 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards",
+                      filter: "drop-shadow(0 0 6px rgba(52,211,153,0.9))",
+                    }}
+                  />
+                ) : (
                   <circle
                     key={`mark-${d.id}`}
                     cx={d.x}
                     cy={d.y}
                     r={d.r * 0.9}
                     fill="none"
-                    stroke={isFound ? "#34d399" : "#fbbf24"}
-                    strokeWidth={isFound ? 4 : 3}
-                    strokeDasharray={isHint && !isFound ? "6 4" : undefined}
-                    className={isHint && !isFound ? "animate-pulse" : ""}
+                    stroke="#fbbf24"
+                    strokeWidth={3}
+                    strokeDasharray="6 4"
+                    className="animate-pulse"
                   />
                 );
               })}
+              {wrongMark && (
+                <g
+                  transform={`translate(${wrongMark.x},${wrongMark.y})`}
+                  style={{ animation: "wrongPop 0.55s ease-out forwards" }}
+                >
+                  <line x1="-10" y1="-10" x2="10" y2="10" stroke="#fb7185" strokeWidth="4" strokeLinecap="round" />
+                  <line x1="10" y1="-10" x2="-10" y2="10" stroke="#fb7185" strokeWidth="4" strokeLinecap="round" />
+                </g>
+              )}
             </svg>
           </div>
         ))}

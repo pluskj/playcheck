@@ -158,7 +158,7 @@ export function CardView({
           : hinted
           ? "border-cyan-300 ring-2 ring-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.85)] animate-pulse"
           : "border-slate-300 hover:border-amber-300"
-      } ${justPlaced ? "scale-[1.03]" : ""} ${shaking ? "animate-[cardShake_0.3s_ease-in-out]" : ""} ${red ? "text-[#dc1428]" : "text-[#111827]"} ${sizeCls} ${className}`}
+      } ${justPlaced ? "animate-[cardArrive_0.22s_ease-out]" : ""} ${shaking ? "animate-[cardShake_0.3s_ease-in-out]" : ""} ${red ? "text-[#dc1428]" : "text-[#111827]"} ${sizeCls} ${className}`}
     >
       {/* Top-left vertical rank + suit */}
       <div className="absolute top-1 left-1 sm:top-1.5 sm:left-1.5 flex flex-col items-center leading-none">
