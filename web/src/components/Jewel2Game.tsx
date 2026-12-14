@@ -42,6 +42,14 @@ interface Shockwave {
   lineWidth: number;
 }
 
+interface LaserBeam {
+  cx: number;
+  cy: number;
+  progress: number; // 0..1
+  color: string;
+  alpha: number;
+}
+
 interface FloatingScore {
   id: number;
   r: number;
@@ -541,6 +549,7 @@ export function Jewel2Game() {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const shockwavesRef = useRef<Shockwave[]>([]);
+  const beamsRef = useRef<LaserBeam[]>([]);
   const sfx = useSoundEffects(muted);
 
   const toggleFullscreen = () => {
@@ -592,6 +601,38 @@ export function Jewel2Game() {
 
     const loop = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw sweeping cross-laser beams (3x3 L/T bonus)
+      const beams = beamsRef.current;
+      for (let i = beams.length - 1; i >= 0; i--) {
+        const b = beams[i];
+        b.progress = Math.min(1, b.progress + 0.085);
+        if (b.progress >= 0.65) b.alpha -= 0.06;
+        if (b.alpha <= 0.02) {
+          beams.splice(i, 1);
+          continue;
+        }
+        const span = b.progress * canvas.width;
+        ctx.save();
+        ctx.globalAlpha = b.alpha;
+        ctx.strokeStyle = b.color;
+        ctx.shadowColor = b.color;
+        ctx.shadowBlur = 22;
+        ctx.lineCap = "round";
+        // Outer glow beam
+        ctx.lineWidth = 18 * b.alpha;
+        ctx.beginPath();
+        ctx.moveTo(b.cx - span, b.cy);
+        ctx.lineTo(b.cx + span, b.cy);
+        ctx.moveTo(b.cx, b.cy - span);
+        ctx.lineTo(b.cx, b.cy + span);
+        ctx.stroke();
+        // White hot core
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 6 * b.alpha;
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Draw expanding shockwaves
       const waves = shockwavesRef.current;
@@ -770,7 +811,7 @@ export function Jewel2Game() {
       if (isFinish && !hasMove) {
         // Must use ALL Bonus Jewels in the left tray before level ends!
         if (bonusTrayRef.current.length > 0) {
-          addFloat(3, 3, "왼쪽 Bonus Jewels를 모두 사용하세요!", 2);
+          addFloat(3.5, 3.5, "Bonus Jewels를\n모두 사용하세요", 2);
           return;
         }
         let emptyCount = 0;
@@ -846,8 +887,6 @@ export function Jewel2Game() {
       if (initialCleared && initialCleared.size > 0) {
         combo++;
         recordClearedColors(initialCleared, cur);
-        spawnBurst(initialCleared, cur, isInitialExplosion);
-        setPopping(new Set(initialCleared));
         const pts = initialCleared.size * 60;
         curLevelScore += pts;
         setScore((s) => s + pts);
@@ -857,7 +896,21 @@ export function Jewel2Game() {
           setFinishPhase(true);
         }
         addFloat(pivot?.[0] ?? 3, pivot?.[1] ?? 3, `+${pts} SPECIAL!`, 3);
-        await new Promise((res) => setTimeout(res, 380));
+
+        // Sequential dramatic pop for Color Blaster / Special activations!
+        const ordered = Array.from(initialCleared);
+        const stepPop = new Set<string>();
+        const stepDelay = ordered.length > 10 ? 45 : 65;
+        for (let i = 0; i < ordered.length; i++) {
+          const key = ordered[i];
+          stepPop.add(key);
+          setPopping(new Set(stepPop));
+          spawnBurst(new Set([key]), cur, i === 0 || isInitialExplosion);
+          if (i % 2 === 0) sfx.match(Math.min(7, 1 + Math.floor(i / 2)));
+          await new Promise((res) => setTimeout(res, stepDelay));
+        }
+        await new Promise((res) => setTimeout(res, 160));
+
         initialCleared.forEach((key) => {
           const [r, c] = key.split(",").map(Number);
           cur[r][c] = null;
@@ -946,6 +999,16 @@ export function Jewel2Game() {
             }
           } else if (cell?.special === "cross") {
             bombTriggered = true;
+            const canvas = canvasRef.current;
+            if (canvas) {
+              beamsRef.current.push({
+                cx: ((c + 0.5) / SIZE) * canvas.width,
+                cy: ((r + 0.5) / SIZE) * canvas.height,
+                progress: 0.05,
+                color: "#22d3ee",
+                alpha: 1,
+              });
+            }
             for (let i = 0; i < SIZE; i++) {
               if (cur[r][i]) {
                 const rk = `${r},${i}`;
@@ -1564,11 +1627,11 @@ export function Jewel2Game() {
             {floats.map((f) => (
               <div
                 key={f.id}
-                className="pointer-events-none absolute z-20 font-black tracking-tight text-amber-200 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] animate-score-up"
+                className="pointer-events-none absolute z-20 text-center break-keep whitespace-pre-line sm:whitespace-nowrap font-black tracking-tight text-amber-200 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] animate-score-up"
                 style={{
-                  left: `${((f.c + 0.5) / SIZE) * 100}%`,
+                  left: f.text.includes("\n") ? "50%" : `${((f.c + 0.5) / SIZE) * 100}%`,
                   top: `${((f.r + 0.5) / SIZE) * 100}%`,
-                  fontSize: f.combo > 1 ? "1.3rem" : "1.05rem",
+                  fontSize: f.combo > 1 ? "1.25rem" : "1.05rem",
                 }}
               >
                 {f.text}
