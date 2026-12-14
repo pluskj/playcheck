@@ -185,7 +185,7 @@ export function CardView({
 
       {/* Center Art */}
       {isCourt ? (
-        <div className="absolute inset-x-[20%] inset-y-[7%] flex items-center justify-center overflow-hidden rounded-sm">
+        <div className="absolute inset-x-[25%] inset-y-[10%] flex items-center justify-center overflow-hidden rounded-sm">
           <img
             src={`/images/cards/face-${
               card.rank === 11 ? "jack" : card.rank === 12 ? "queen" : "king"
