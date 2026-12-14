@@ -34,10 +34,10 @@ export default function RootLayout({
     process.env.NEXT_PUBLIC_ADSENSE_ID || "ca-pub-5710532873615835";
 
   return (
-    <html lang="ko" style={{ colorScheme: "dark" }}>
+    <html lang="ko" style={{ colorScheme: "only light" }}>
       <head>
-        <meta name="color-scheme" content="dark" />
-        <meta name="supported-color-schemes" content="dark" />
+        <meta name="color-scheme" content="only light" />
+        <meta name="supported-color-schemes" content="light" />
         {adsenseId && (
           <script
             async
@@ -49,19 +49,19 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col overflow-x-hidden bg-[#0b1324] text-slate-100 antialiased">
         <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b1324]/90 backdrop-blur-xl">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-            <Link href="/" className="flex shrink-0 items-center gap-2 font-bold text-white">
+            <Link href="/" className="flex shrink-0 items-center gap-2 font-bold text-white" title="Game Collection 홈">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-lg shadow-blue-900/40">
                 <Spade className="h-4.5 w-4.5" />
               </span>
-              <span className="text-base sm:text-lg tracking-tight">Game Collection</span>
+              <span className="hidden sm:inline text-lg tracking-tight">Game Collection</span>
             </Link>
-            <nav className="flex items-center gap-1 overflow-x-auto text-xs font-semibold text-slate-300 no-scrollbar">
-              <Link href="/spider/" className="shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">스파이더</Link>
-              <Link href="/freecell/" className="shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">프리셀</Link>
-              <Link href="/jewel/" className="shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">쥬얼리2</Link>
-              <Link href="/sudoku/" className="shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">스도쿠</Link>
-              <Link href="/spot/" className="hidden md:inline-block shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">틀린그림</Link>
-              <Link href="/quiz/" className="hidden md:inline-block shrink-0 rounded-lg px-2.5 py-1.5 hover:bg-white/10 hover:text-white transition">속담·사자성어</Link>
+            <nav className="flex items-center gap-1 overflow-x-auto text-xs font-semibold text-slate-200 no-scrollbar">
+              <Link href="/spider/" className="shrink-0 rounded-lg px-2 py-1.5 hover:bg-white/10 hover:text-white transition">스파이더</Link>
+              <Link href="/freecell/" className="shrink-0 rounded-lg px-2 py-1.5 hover:bg-white/10 hover:text-white transition">프리셀</Link>
+              <Link href="/jewel/" className="shrink-0 rounded-lg px-2 py-1.5 hover:bg-white/10 hover:text-white transition">쥬얼리2</Link>
+              <Link href="/sudoku/" className="shrink-0 rounded-lg px-2 py-1.5 hover:bg-white/10 hover:text-white transition">스도쿠</Link>
+              <Link href="/spot/" className="shrink-0 rounded-lg px-2 py-1.5 hover:bg-white/10 hover:text-white transition">틀린그림</Link>
+              <Link href="/quiz/" className="shrink-0 rounded-lg px-2 py-1.5 hover:bg-white/10 hover:text-white transition">퀴즈</Link>
             </nav>
           </div>
         </header>
