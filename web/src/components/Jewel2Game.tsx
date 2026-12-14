@@ -1245,7 +1245,7 @@ export function Jewel2Game() {
     setLevel(nextLv);
     setBoard(nextBoard);
     setDropping(newlyDropped);
-    setTimeout(() => setDropping(new Set()), 450);
+    setTimeout(() => setDropping(new Set()), 950);
     setLevelScore(0);
     setFinishPhase(false);
     setClearSummary(null);
@@ -1253,6 +1253,7 @@ export function Jewel2Game() {
     setActiveBonusIdx(null);
     setHintCells(new Set());
     sfx.levelUp();
+    setTimeout(() => sfx.introCascade(), 180);
   };
 
   const handleNewGame = () => {
@@ -1525,7 +1526,10 @@ export function Jewel2Game() {
                       style={{
                         transform: swapTransform,
                         transitionTimingFunction: "cubic-bezier(0.25, 0.8, 0.25, 1)",
-                        animationDelay: introWave ? `${c * 32 + (SIZE - 1 - r) * 38}ms` : undefined,
+                        animationDelay:
+                          introWave || (isDrop && dropping.size > 12)
+                            ? `${c * 32 + (SIZE - 1 - r) * 38}ms`
+                            : undefined,
                       }}
                       className={`relative flex items-center justify-center rounded-xl p-1 transition-all duration-300 cursor-grab active:cursor-grabbing ${
                         isSel
@@ -1536,7 +1540,11 @@ export function Jewel2Game() {
                           ? "bg-slate-900/60 hover:bg-slate-800/70"
                           : "bg-indigo-950/45 hover:bg-violet-800/40"
                       } ${isPop ? "scale-125 opacity-0 duration-300" : "opacity-100"} ${
-                        introWave ? "animate-jewel-intro" : isDrop ? "animate-jewel-drop" : ""
+                        introWave || (isDrop && dropping.size > 12)
+                          ? "animate-jewel-intro"
+                          : isDrop
+                          ? "animate-jewel-drop"
+                          : ""
                       }`}
                     >
                       <GemSvg cell={cell} />
