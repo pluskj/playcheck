@@ -1,6 +1,13 @@
 "use client";
 
-import { Card, SUIT_SYMBOL, isRed, rankLabel } from "@/lib/cards";
+import { Card, SUIT_SYMBOL, Suit, isRed, rankLabel } from "@/lib/cards";
+
+const SUIT_NAME: Record<Suit, string> = {
+  S: "spade",
+  H: "heart",
+  D: "diamond",
+  C: "club",
+};
 
 interface CardViewProps {
   card: Card;
@@ -178,8 +185,15 @@ export function CardView({
 
       {/* Center Art */}
       {isCourt ? (
-        <div className="absolute inset-x-[21%] inset-y-[7%]">
-          <CourtPortrait rank={card.rank} red={red} />
+        <div className="absolute inset-x-[20%] inset-y-[7%] flex items-center justify-center overflow-hidden rounded-sm">
+          <img
+            src={`/images/cards/face-${
+              card.rank === 11 ? "jack" : card.rank === 12 ? "queen" : "king"
+            }-${SUIT_NAME[card.suit]}.png`}
+            alt={`${label}${sym}`}
+            draggable={false}
+            className="h-full w-full object-contain pointer-events-none"
+          />
         </div>
       ) : isAce ? (
         <div className="absolute inset-0 flex items-center justify-center text-4xl sm:text-5xl lg:text-6xl leading-none">
