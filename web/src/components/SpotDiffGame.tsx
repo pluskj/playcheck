@@ -508,7 +508,7 @@ export function SpotDiffGame() {
             {rankings.slice(0, 5).map((r, i) => (
               <div key={`${r.stageId}-${r.score}-${i}`} className="flex items-center justify-between py-1.5">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-5 text-center font-black text-amber-300">{i + 1}위</span>
+                  <span className="w-10 shrink-0 whitespace-nowrap text-center font-black text-amber-300">{i + 1}위</span>
                   <span className="font-bold text-white">{r.nickname}</span>
                   <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-sky-300">
                     S{r.stageId}

@@ -1637,7 +1637,7 @@ export function Jewel2Game() {
                 {rankings.slice(0, 5).map((r, i) => (
                   <div key={`${r.nickname}-${r.score}-${i}`} className="flex items-center justify-between py-1.5">
                     <div className="flex items-center gap-2">
-                      <span className="w-7 font-black text-amber-300">
+                      <span className="w-12 shrink-0 whitespace-nowrap font-black text-amber-300">
                         {i === 0 ? "👑 1위" : `${i + 1}위`}
                       </span>
                       <span className="font-bold text-white">{r.nickname}</span>
@@ -1882,7 +1882,7 @@ export function Jewel2Game() {
                 {rankings.slice(0, 5).map((r, i) => (
                   <div key={`${r.nickname}-${r.score}-${i}`} className="flex items-center justify-between py-1.5">
                     <div className="flex items-center gap-2">
-                      <span className="w-7 font-black text-amber-300">
+                      <span className="w-12 shrink-0 whitespace-nowrap font-black text-amber-300">
                         {i === 0 ? "👑 1위" : `${i + 1}위`}
                       </span>
                       <span className="font-bold text-white">{r.nickname}</span>

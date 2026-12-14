@@ -454,7 +454,7 @@ export function SudokuGame() {
               {rankings.slice(0, 5).map((r, i) => (
                 <div key={`${r.nickname}-${r.score}-${i}`} className="flex items-center justify-between py-1.5">
                   <div className="flex items-center gap-2">
-                    <span className="w-7 font-black text-amber-300">{i === 0 ? "👑 1위" : `${i + 1}위`}</span>
+                    <span className="w-12 shrink-0 whitespace-nowrap font-black text-amber-300">{i === 0 ? "👑 1위" : `${i + 1}위`}</span>
                     <span className="font-bold text-white">{r.nickname}</span>
                     <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">
                       {r.difficulty === "easy" ? "초급" : r.difficulty === "medium" ? "중급" : "고급"}
