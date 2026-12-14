@@ -1308,7 +1308,11 @@ export function Jewel2Game() {
     setLevel(nextLv);
     setBoard(nextBoard);
     setDropping(newlyDropped);
-    setTimeout(() => setDropping(new Set()), 950);
+    setIntroWave(true);
+    setTimeout(() => {
+      setDropping(new Set());
+      setIntroWave(false);
+    }, 950);
     setLevelScore(0);
     setFinishPhase(false);
     setClearSummary(null);
@@ -1590,7 +1594,7 @@ export function Jewel2Game() {
                         transform: swapTransform,
                         transitionTimingFunction: "cubic-bezier(0.25, 0.8, 0.25, 1)",
                         animationDelay:
-                          introWave || (isDrop && dropping.size > 12)
+                          introWave && (dropping.size === 0 || isDrop)
                             ? `${c * 32 + (SIZE - 1 - r) * 38}ms`
                             : undefined,
                       }}
@@ -1603,7 +1607,7 @@ export function Jewel2Game() {
                           ? "bg-slate-900/60 hover:bg-slate-800/70"
                           : "bg-indigo-950/45 hover:bg-violet-800/40"
                       } ${isPop ? "scale-125 opacity-0 duration-300" : "opacity-100"} ${
-                        introWave || (isDrop && dropping.size > 12)
+                        introWave && (dropping.size === 0 || isDrop)
                           ? "animate-jewel-intro"
                           : isDrop
                           ? "animate-jewel-drop"
