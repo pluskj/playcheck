@@ -448,11 +448,11 @@ export function KnowledgeQuizGame() {
               </span>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-6 space-y-2">
-              <h2 className="break-keep text-lg font-extrabold text-white sm:text-xl leading-snug">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-6 space-y-2.5">
+              <h2 className="break-keep text-lg font-semibold tracking-normal text-white sm:text-xl leading-relaxed">
                 {current.prompt}
               </h2>
-              <p className="text-xs text-violet-300">힌트: {current.hint}</p>
+              <p className="text-sm font-normal text-violet-300">힌트: {current.hint}</p>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -472,7 +472,7 @@ export function KnowledgeQuizGame() {
                     type="button"
                     disabled={picked !== null}
                     onClick={() => handlePick(i)}
-                    className={`flex items-center justify-between rounded-2xl border p-4 text-left text-sm font-bold transition ${cls}`}
+                    className={`flex items-center justify-between rounded-2xl border p-4 text-left text-base font-medium transition ${cls}`}
                   >
                     <span className="break-keep">{opt}</span>
                     {picked !== null && isCorrect && <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />}
