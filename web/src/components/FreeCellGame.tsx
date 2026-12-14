@@ -309,7 +309,45 @@ export function FreeCellGame() {
       return;
     }
 
-    // 2. Otherwise, if from column, move to first empty FreeCell
+    // 2. Try moving to a matching non-empty column (alternating color, rank + 1)
+    const matchCol = state.columns.findIndex((c, ci) => {
+      if (from === "col" && ci === index) return false;
+      const top = c[c.length - 1];
+      return !!top && isRed(top.suit) !== isRed(card.suit) && top.rank === card.rank + 1;
+    });
+    if (matchCol !== -1) {
+      setHistory((h) => [...h.slice(-29), state]);
+      playCardSfx(muted, "place", audioCtxRef);
+      setState((prev) => {
+        const nextFree = [...prev.freeCells];
+        const nextCols = prev.columns.map((c) => [...c]);
+        const moved = from === "free" ? nextFree[index]! : nextCols[index].pop()!;
+        if (from === "free") nextFree[index] = null;
+        nextCols[matchCol].push(moved);
+        return { ...prev, freeCells: nextFree, columns: nextCols, moves: prev.moves + 1 };
+      });
+      setSel(null);
+      return;
+    }
+
+    // 3. Try moving to an empty column
+    const emptyCol = state.columns.findIndex((c, ci) => c.length === 0 && !(from === "col" && ci === index));
+    if (emptyCol !== -1 && (from === "free" || state.columns[index].length > 1)) {
+      setHistory((h) => [...h.slice(-29), state]);
+      playCardSfx(muted, "place", audioCtxRef);
+      setState((prev) => {
+        const nextFree = [...prev.freeCells];
+        const nextCols = prev.columns.map((c) => [...c]);
+        const moved = from === "free" ? nextFree[index]! : nextCols[index].pop()!;
+        if (from === "free") nextFree[index] = null;
+        nextCols[emptyCol].push(moved);
+        return { ...prev, freeCells: nextFree, columns: nextCols, moves: prev.moves + 1 };
+      });
+      setSel(null);
+      return;
+    }
+
+    // 4. Otherwise, if from column, move to first empty FreeCell
     if (from === "col") {
       const emptyIdx = state.freeCells.findIndex((c) => c === null);
       if (emptyIdx !== -1) {
@@ -562,7 +600,7 @@ export function FreeCellGame() {
                     <div
                       key={card.id}
                       className="relative w-full"
-                      style={{ marginTop: idx === 0 ? 0 : "-112%", zIndex: idx + 1 }}
+                      style={{ marginTop: idx === 0 ? 0 : "-96%", zIndex: idx + 1 }}
                     >
                       <CardView
                         card={card}
