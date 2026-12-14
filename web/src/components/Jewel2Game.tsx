@@ -1505,15 +1505,6 @@ export function Jewel2Game() {
             <div className="pt-1 border-t border-violet-400/20">
               <div className="flex items-center justify-between text-[11px] font-bold text-cyan-300 mb-1.5">
                 <span>Bonus Jewels</span>
-                {activeBonusIdx !== null && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveBonusIdx(null)}
-                    className="rounded-md bg-rose-500/25 px-2 py-0.5 text-[10px] font-bold text-rose-200 ring-1 ring-rose-400/40 hover:bg-rose-500/40 transition"
-                  >
-                    취소 ✕
-                  </button>
-                )}
               </div>
               <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-950/70 p-2 ring-1 ring-violet-400/25">
                 {Array.from({ length: 9 }).map((_, idx) => {
