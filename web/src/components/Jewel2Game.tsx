@@ -213,6 +213,14 @@ function useSoundEffects(muted: boolean) {
         playTone(f * 2, 0.26, "sine", 0.07, i * 0.085 + 0.02);
       });
     },
+    introCascade: () => {
+      // Rapid crystalline gem-stacking cascade chimes
+      const notes = [440, 493.88, 523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+      notes.forEach((f, i) => {
+        playTone(f, 0.16, "sine", 0.09, i * 0.055);
+        playTone(f * 2, 0.1, "triangle", 0.04, i * 0.055 + 0.015);
+      });
+    },
   };
 }
 
@@ -507,6 +515,7 @@ export function Jewel2Game() {
   const [hintCells, setHintCells] = useState<Set<string>>(new Set());
   const [popping, setPopping] = useState<Set<string>>(new Set());
   const [dropping, setDropping] = useState<Set<string>>(new Set());
+  const [introWave, setIntroWave] = useState(true);
   const [swapAnim, setSwapAnim] = useState<SwapAnim | null>(null);
   const [score, setScore] = useState(0);
   const [levelScore, setLevelScore] = useState(0);
@@ -544,6 +553,14 @@ export function Jewel2Game() {
   useEffect(() => {
     busyRef.current = busy;
   }, [busy]);
+
+  // Initial staggered cascade intro on mount
+  useEffect(() => {
+    sfx.introCascade();
+    const id = setTimeout(() => setIntroWave(false), 950);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     bonusTrayRef.current = bonusTray;
@@ -1251,7 +1268,9 @@ export function Jewel2Game() {
     setClearSummary(null);
     setSelected(null);
     setHintCells(new Set());
-    sfx.levelUp();
+    setIntroWave(true);
+    setTimeout(() => setIntroWave(false), 950);
+    sfx.introCascade();
   };
 
   const handleHint = () => {
@@ -1296,6 +1315,14 @@ export function Jewel2Game() {
           40% { transform: translate(4px, -3px); }
           60% { transform: translate(-3px, -2px); }
           80% { transform: translate(3px, 2px); }
+        }
+        @keyframes jewelIntroDrop {
+          0% { transform: translateY(-280%) scale(0.75); opacity: 0; }
+          75% { transform: translateY(8%) scale(1.04); opacity: 1; }
+          100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        .animate-jewel-intro {
+          animation: jewelIntroDrop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         .animate-jewel-drop { animation: jewelDrop 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
         .animate-score-up { animation: floatScoreUp 1.2s ease-out forwards; }
@@ -1498,6 +1525,7 @@ export function Jewel2Game() {
                       style={{
                         transform: swapTransform,
                         transitionTimingFunction: "cubic-bezier(0.25, 0.8, 0.25, 1)",
+                        animationDelay: introWave ? `${c * 32 + (SIZE - 1 - r) * 38}ms` : undefined,
                       }}
                       className={`relative flex items-center justify-center rounded-xl p-1 transition-all duration-300 cursor-grab active:cursor-grabbing ${
                         isSel
@@ -1508,7 +1536,7 @@ export function Jewel2Game() {
                           ? "bg-slate-900/60 hover:bg-slate-800/70"
                           : "bg-indigo-950/45 hover:bg-violet-800/40"
                       } ${isPop ? "scale-125 opacity-0 duration-300" : "opacity-100"} ${
-                        isDrop ? "animate-jewel-drop" : ""
+                        introWave ? "animate-jewel-intro" : isDrop ? "animate-jewel-drop" : ""
                       }`}
                     >
                       <GemSvg cell={cell} />
