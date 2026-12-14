@@ -503,7 +503,7 @@ function findHintMove(b: Board): [number, number, number, number] | null {
         if (!a && !d) continue;
         if (a?.stone && d?.stone) continue;
         if (a && d) {
-          if ((a.special === "color" && !d.stone) || (d.special === "color" && !a.stone)) {
+          if (a.special === "color" || d.special === "color") {
             return [r, c, nr, nc];
           }
           if (
@@ -1142,19 +1142,22 @@ export function Jewel2Game() {
       const swapped = board.map((row) => [...row]);
       [swapped[r1][c1], swapped[r2][c2]] = [swapped[r2][c2], swapped[r1][c1]];
 
-      // Color Blaster swapped with any non-stone gem
-      if (a && b && ((a.special === "color" && !b.stone) || (b.special === "color" && !a.stone))) {
+      // Color Blaster swapped with any gem OR stone -> clear all of that color (or all stones!)
+      if (a && b && (a.special === "color" || b.special === "color")) {
         setSwapAnim(null);
         setBoard(swapped);
         sfx.colorBlast();
         const cleared = new Set<string>([`${r1},${c1}`, `${r2},${c2}`]);
-        const targetColor = a.special === "color" ? b.type : a.type;
+        const other = a.special === "color" ? b : a;
         const bothColor = a.special === "color" && b.special === "color";
         for (let r = 0; r < SIZE; r++) {
           for (let c = 0; c < SIZE; c++) {
             const cell = swapped[r][c];
             if (!cell) continue;
-            if (bothColor || (!cell.stone && cell.type === targetColor)) {
+            if (
+              bothColor ||
+              (other.stone ? !!cell.stone : !cell.stone && cell.type === other.type)
+            ) {
               cleared.add(`${r},${c}`);
             }
           }
