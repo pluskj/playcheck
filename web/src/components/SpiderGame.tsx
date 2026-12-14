@@ -311,7 +311,7 @@ export function SpiderGame() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-6xl flex-1 overflow-y-auto p-3 sm:p-6 pb-10 space-y-4">
+      <div className="mx-auto w-full max-w-[920px] xl:max-w-[1060px] flex-1 overflow-y-auto p-3 sm:p-5 pb-6 space-y-3">
         {won && (
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-500/25 p-4 text-amber-100 font-bold">
             <Trophy className="h-5 w-5 text-amber-300" />
@@ -352,7 +352,7 @@ export function SpiderGame() {
           </div>
         )}
 
-        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 sm:gap-2 min-h-[460px]">
+        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 sm:gap-2 min-h-[360px]">
           {state.columns.map((col, colIdx) => (
             <div
               key={colIdx}

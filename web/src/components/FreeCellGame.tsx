@@ -71,6 +71,58 @@ export function FreeCellGame() {
     state.foundations.D.length === 13 &&
     state.foundations.C.length === 13;
 
+  // Auto-complete condition: every column is strictly descending in rank (100% guaranteed win!)
+  const canAutoComplete =
+    !won &&
+    state.columns.every((col) => {
+      for (let i = 0; i < col.length - 1; i++) {
+        if (col[i].rank < col[i + 1].rank) return false;
+      }
+      return true;
+    });
+
+  // Rhythmic "착-착-착" auto-complete cascade to foundations (110ms per card)
+  useEffect(() => {
+    if (!canAutoComplete) return;
+    const id = setTimeout(() => {
+      // Find lowest-rank exposed card that can go to its foundation
+      let best: { from: "free" | "col"; index: number; card: Card } | null = null;
+      for (let i = 0; i < 4; i++) {
+        const c = state.freeCells[i];
+        if (c && c.rank === state.foundations[c.suit].length + 1) {
+          if (!best || c.rank < best.card.rank) best = { from: "free", index: i, card: c };
+        }
+      }
+      for (let ci = 0; ci < 8; ci++) {
+        const col = state.columns[ci];
+        const c = col[col.length - 1];
+        if (c && c.rank === state.foundations[c.suit].length + 1) {
+          if (!best || c.rank < best.card.rank) best = { from: "col", index: ci, card: c };
+        }
+      }
+      if (!best) return;
+
+      playCardSfx(muted, "place", audioCtxRef);
+      setState((prev) => {
+        const nextFree = [...prev.freeCells];
+        const nextCols = prev.columns.map((c) => [...c]);
+        if (best!.from === "free") nextFree[best!.index] = null;
+        else nextCols[best!.index].pop();
+        return {
+          ...prev,
+          freeCells: nextFree,
+          columns: nextCols,
+          foundations: {
+            ...prev.foundations,
+            [best!.card.suit]: [...prev.foundations[best!.card.suit], best!.card],
+          },
+          moves: prev.moves + 1,
+        };
+      });
+    }, 115);
+    return () => clearTimeout(id);
+  }, [canAutoComplete, state, muted]);
+
   useEffect(() => {
     if (won) return;
     const id = setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -384,7 +436,7 @@ export function FreeCellGame() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-5xl flex-1 overflow-y-auto p-3 sm:p-6 pb-10 space-y-6">
+      <div className="mx-auto w-full max-w-[820px] xl:max-w-[960px] flex-1 overflow-y-auto p-3 sm:p-5 pb-6 space-y-4">
         {won && (
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-500/25 p-4 text-amber-100 font-bold">
             <Trophy className="h-5 w-5 text-amber-300" />
@@ -482,7 +534,7 @@ export function FreeCellGame() {
         </div>
 
         {/* 8 Columns */}
-        <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 sm:gap-3 min-h-[460px]">
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 sm:gap-2.5 min-h-[340px]">
           {state.columns.map((col, ci) => (
             <div
               key={ci}
@@ -510,7 +562,7 @@ export function FreeCellGame() {
                     <div
                       key={card.id}
                       className="relative w-full"
-                      style={{ marginTop: idx === 0 ? 0 : "-105%", zIndex: idx + 1 }}
+                      style={{ marginTop: idx === 0 ? 0 : "-112%", zIndex: idx + 1 }}
                     >
                       <CardView
                         card={card}
