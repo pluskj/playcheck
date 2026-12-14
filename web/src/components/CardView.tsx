@@ -172,7 +172,7 @@ export function CardView({
         <span className="text-[12px] sm:text-[16px] lg:text-[18px] font-black tracking-tighter">
           {label}
         </span>
-        <span className="text-[11px] sm:text-[14px] lg:text-[16px] -mt-0.5">{sym}</span>
+        <span className="text-[11px] sm:text-[14px] lg:text-[16px] mt-1.5 sm:mt-2">{sym}</span>
       </div>
 
       {/* Bottom-right inverted rank + suit */}
@@ -180,7 +180,7 @@ export function CardView({
         <span className="text-[12px] sm:text-[16px] lg:text-[18px] font-black tracking-tighter">
           {label}
         </span>
-        <span className="text-[11px] sm:text-[14px] lg:text-[16px] -mt-0.5">{sym}</span>
+        <span className="text-[11px] sm:text-[14px] lg:text-[16px] mt-1.5 sm:mt-2">{sym}</span>
       </div>
 
       {/* Center Art */}
