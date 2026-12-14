@@ -69,12 +69,22 @@ export default function RootLayout({
         <main className="flex-1">{children}</main>
 
         <footer className="mt-12 border-t border-white/10 bg-[#080e1c] py-8 text-xs text-slate-400">
-          <div className="mx-auto max-w-6xl px-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <span>© {CURRENT_YEAR} Game Collection (play.mpluskj.com)</span>
-            <div className="flex gap-4">
-              <Link href="/about/" className="hover:text-white">서비스 소개</Link>
-              <Link href="/privacy/" className="hover:text-white">개인정보처리방침</Link>
-              <Link href="/sitemap.xml" className="hover:text-white">사이트맵</Link>
+          <div className="mx-auto max-w-6xl px-4 space-y-5">
+            <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-4">
+              <span className="text-[11px] font-bold text-slate-300 mr-1">무료 패밀리 서비스:</span>
+              <a href="https://timer.mpluskj.com/" className="rounded-lg bg-white/5 px-2.5 py-1 hover:bg-white/10 hover:text-white transition">타이머체크 ↗</a>
+              <a href="https://test.mpluskj.com/" className="rounded-lg bg-white/5 px-2.5 py-1 hover:bg-white/10 hover:text-white transition">MBTI·감정진단 ↗</a>
+              <a href="https://pick.mpluskj.com/" className="rounded-lg bg-white/5 px-2.5 py-1 hover:bg-white/10 hover:text-white transition">룰렛·사다리 ↗</a>
+              <a href="https://jiwon.mpluskj.com/" className="rounded-lg bg-white/5 px-2.5 py-1 hover:bg-white/10 hover:text-white transition">정부지원금 ↗</a>
+              <a href="https://tax.mpluskj.com/" className="rounded-lg bg-white/5 px-2.5 py-1 hover:bg-white/10 hover:text-white transition">연봉·세금 ↗</a>
+            </div>
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <span>© {CURRENT_YEAR} Game Collection (play.mpluskj.com)</span>
+              <div className="flex gap-4">
+                <Link href="/about/" className="hover:text-white">서비스 소개</Link>
+                <Link href="/privacy/" className="hover:text-white">개인정보처리방침</Link>
+                <Link href="/sitemap.xml" className="hover:text-white">사이트맵</Link>
+              </div>
             </div>
           </div>
         </footer>
