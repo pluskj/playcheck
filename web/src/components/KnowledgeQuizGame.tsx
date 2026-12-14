@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { BookOpen, CheckCircle2, RotateCcw, Sparkles, Trophy, XCircle } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Award, BookOpen, CheckCircle2, Maximize2, RotateCcw, Sparkles, Trophy, Volume2, VolumeX, XCircle } from "lucide-react";
 
 interface QuizItem {
   category: "idiom" | "proverb";
@@ -168,6 +168,94 @@ export function KnowledgeQuizGame() {
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [floatMsg, setFloatMsg] = useState<string | null>(null);
+  const [nickname, setNickname] = useState("플레이어");
+  const [rankings, setRankings] = useState<{ nickname: string; score: number; date: string }[]>([]);
+  const [saved, setSaved] = useState(false);
+
+  const audioRef = useRef<AudioContext | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const r = localStorage.getItem("quiz_rankings_v1");
+      if (r) setRankings(JSON.parse(r));
+      const n = localStorage.getItem("quiz_nickname_v1");
+      if (n) setNickname(n);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const playSfx = useCallback(
+    (type: "ok" | "wrong" | "finish", curStreak = 0) => {
+      if (muted || typeof window === "undefined") return;
+      try {
+        if (!audioRef.current) {
+          const AC =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          audioRef.current = new AC();
+        }
+        const ctx = audioRef.current;
+        if (ctx.state === "suspended") ctx.resume();
+        const now = ctx.currentTime;
+
+        if (type === "ok") {
+          const base = 523.25 + Math.min(curStreak, 6) * 45;
+          [base, base * 1.25, base * 1.5].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(f, now + i * 0.065);
+            g.gain.setValueAtTime(0.15, now + i * 0.065);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.25);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now + i * 0.065);
+            osc.stop(now + i * 0.065 + 0.27);
+          });
+        } else if (type === "wrong") {
+          [220, 155].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(f, now + i * 0.11);
+            g.gain.setValueAtTime(0.13, now + i * 0.11);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.18);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now + i * 0.11);
+            osc.stop(now + i * 0.11 + 0.2);
+          });
+        } else {
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(f, now + i * 0.08);
+            g.gain.setValueAtTime(0.16, now + i * 0.08);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.32);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now + i * 0.08);
+            osc.stop(now + i * 0.08 + 0.34);
+          });
+        }
+      } catch {
+        // ignore
+      }
+    },
+    [muted]
+  );
+
+  const toggleFullscreen = () => {
+    const el = rootRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else el.requestFullscreen().catch(() => {});
+  };
 
   const pool = tab === "all" ? QUESTIONS : QUESTIONS.filter((q) => q.category === tab);
   const current = pool[idx] ?? pool[0];
@@ -179,21 +267,31 @@ export function KnowledgeQuizGame() {
     setScore(0);
     setStreak(0);
     setFinished(false);
+    setSaved(false);
+    setFloatMsg(null);
   };
 
   const handlePick = (optIdx: number) => {
     if (picked !== null) return;
     setPicked(optIdx);
     if (optIdx === current.answer) {
-      setScore((s) => s + 100 + streak * 20);
+      const gained = 100 + streak * 20;
+      playSfx("ok", streak);
+      setScore((s) => s + gained);
       setStreak((st) => st + 1);
+      setFloatMsg(streak >= 1 ? `🎉 +${gained}점 (${streak + 1}연속!)` : `✨ +${gained}점!`);
+      setTimeout(() => setFloatMsg(null), 1100);
     } else {
+      playSfx("wrong");
       setStreak(0);
+      setFloatMsg("앗! 오답입니다");
+      setTimeout(() => setFloatMsg(null), 900);
     }
   };
 
   const handleNext = () => {
     if (idx + 1 >= pool.length) {
+      playSfx("finish");
       setFinished(true);
     } else {
       setIdx((i) => i + 1);
@@ -201,9 +299,42 @@ export function KnowledgeQuizGame() {
     }
   };
 
+  const handleSaveRank = () => {
+    if (saved) return;
+    const entry = {
+      nickname: nickname.trim() || "플레이어",
+      score,
+      date: new Date().toLocaleDateString("ko-KR"),
+    };
+    const next = [...rankings, entry].sort((a, b) => b.score - a.score).slice(0, 10);
+    setRankings(next);
+    setSaved(true);
+    try {
+      localStorage.setItem("quiz_rankings_v1", JSON.stringify(next));
+      localStorage.setItem("quiz_nickname_v1", entry.nickname);
+    } catch {
+      // ignore
+    }
+  };
+
+  const progressPct = Math.round(((idx + (picked !== null ? 1 : 0)) / pool.length) * 100);
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="rounded-3xl border border-indigo-400/25 bg-gradient-to-b from-[#131a33] to-[#0c1124] p-5 sm:p-8 shadow-2xl space-y-6">
+    <div ref={rootRef} className="mx-auto max-w-3xl space-y-6">
+      <style>{`
+        @keyframes quizSlideIn {
+          0% { transform: translateX(18px); opacity: 0; }
+          100% { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes quizShake {
+          0%, 100% { transform: translateX(0); }
+          20% { transform: translateX(-6px); }
+          40% { transform: translateX(6px); }
+          60% { transform: translateX(-4px); }
+          80% { transform: translateX(4px); }
+        }
+      `}</style>
+      <div className="relative rounded-3xl border border-indigo-400/25 bg-gradient-to-b from-[#131a33] to-[#0c1124] p-5 sm:p-8 shadow-2xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex rounded-full border border-white/10 bg-black/30 p-1">
             {[
@@ -226,18 +357,48 @@ export function KnowledgeQuizGame() {
             ))}
           </div>
 
-          <div className="flex items-center gap-3 text-xs font-bold">
+          <div className="flex items-center gap-2 text-xs font-bold">
             <span className="rounded-full bg-amber-400/15 px-3 py-1 text-amber-300">
               점수 {score}
             </span>
             <span className="rounded-full bg-emerald-400/15 px-3 py-1 text-emerald-300">
-              연속 {streak}
+              🔥 {streak}연속
             </span>
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              className="rounded-full bg-white/10 p-1.5 text-slate-200 hover:bg-white/20"
+              title="사운드"
+            >
+              {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5 text-emerald-300" />}
+            </button>
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="rounded-full bg-white/10 p-1.5 text-slate-200 hover:bg-white/20"
+              title="전체 화면"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
 
+        {/* Progress Bar */}
+        <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-indigo-400 via-violet-400 to-fuchsia-400 transition-all duration-500"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        {floatMsg && (
+          <div className="text-center text-sm font-black text-amber-300 animate-bounce">
+            {floatMsg}
+          </div>
+        )}
+
         {finished ? (
-          <div className="py-10 text-center space-y-5">
+          <div className="py-8 text-center space-y-5">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-400/20 text-amber-300">
               <Trophy className="h-9 w-9" />
             </div>
@@ -245,6 +406,27 @@ export function KnowledgeQuizGame() {
             <p className="text-sm text-slate-300">
               최종 점수 <strong className="text-amber-300 text-lg">{score.toLocaleString()}점</strong>을 기록했습니다.
             </p>
+            {!saved ? (
+              <div className="mx-auto flex max-w-xs gap-2">
+                <input
+                  type="text"
+                  maxLength={12}
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  placeholder="닉네임"
+                  className="flex-1 rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs text-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveRank}
+                  className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-slate-950"
+                >
+                  랭킹 등록
+                </button>
+              </div>
+            ) : (
+              <div className="text-xs font-bold text-emerald-300">✓ 명예의 전당에 등록되었습니다!</div>
+            )}
             <button
               type="button"
               onClick={() => switchTab(tab)}
@@ -255,7 +437,7 @@ export function KnowledgeQuizGame() {
             </button>
           </div>
         ) : (
-          <div className="space-y-5">
+          <div key={idx} style={{ animation: "quizSlideIn 0.28s ease-out" }} className="space-y-5">
             <div className="flex items-center justify-between text-xs text-slate-400">
               <span className="inline-flex items-center gap-1.5 font-semibold text-indigo-300">
                 <BookOpen className="h-3.5 w-3.5" />
@@ -278,10 +460,10 @@ export function KnowledgeQuizGame() {
                 const isPicked = picked === i;
                 const isCorrect = i === current.answer;
                 let cls =
-                  "border-white/10 bg-white/[0.04] text-slate-100 hover:border-indigo-400/50 hover:bg-indigo-500/10";
+                  "border-white/10 bg-white/[0.04] text-slate-100 hover:border-indigo-400/50 hover:bg-indigo-500/10 hover:-translate-y-0.5";
                 if (picked !== null) {
-                  if (isCorrect) cls = "border-emerald-400 bg-emerald-500/20 text-emerald-200";
-                  else if (isPicked) cls = "border-rose-400 bg-rose-500/20 text-rose-200";
+                  if (isCorrect) cls = "border-emerald-400 bg-emerald-500/20 text-emerald-200 scale-[1.02]";
+                  else if (isPicked) cls = "border-rose-400 bg-rose-500/20 text-rose-200 animate-[quizShake_0.3s_ease-in-out]";
                   else cls = "border-white/5 bg-white/[0.02] text-slate-500";
                 }
                 return (
@@ -317,6 +499,28 @@ export function KnowledgeQuizGame() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {rankings.length > 0 && (
+          <div className="rounded-2xl border border-white/10 bg-black/30 p-4 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+              <Award className="h-4 w-4" />
+              퀴즈 명예의 전당 TOP {Math.min(5, rankings.length)}
+            </div>
+            <div className="divide-y divide-white/5 text-xs">
+              {rankings.slice(0, 5).map((r, i) => (
+                <div key={`${r.nickname}-${r.score}-${i}`} className="flex items-center justify-between py-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="w-12 shrink-0 whitespace-nowrap font-black text-amber-300">
+                      {i === 0 ? "👑 1위" : `${i + 1}위`}
+                    </span>
+                    <span className="font-bold text-white">{r.nickname}</span>
+                  </div>
+                  <span className="font-mono font-black text-amber-300">{r.score.toLocaleString()}점</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
