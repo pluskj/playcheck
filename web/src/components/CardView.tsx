@@ -20,25 +20,25 @@ interface CardViewProps {
 const PIP_LAYOUTS: Record<number, [number, number, boolean?][]> = {
   2: [[50, 20], [50, 80, true]],
   3: [[50, 18], [50, 50], [50, 82, true]],
-  4: [[32, 20], [68, 20], [32, 80, true], [68, 80, true]],
-  5: [[32, 20], [68, 20], [50, 50], [32, 80, true], [68, 80, true]],
-  6: [[32, 18], [68, 18], [32, 50], [68, 50], [32, 82, true], [68, 82, true]],
-  7: [[32, 18], [68, 18], [50, 34], [32, 50], [68, 50], [32, 82, true], [68, 82, true]],
-  8: [[32, 18], [68, 18], [50, 34], [32, 50], [68, 50], [50, 66, true], [32, 82, true], [68, 82, true]],
+  4: [[30, 20], [70, 20], [30, 80, true], [70, 80, true]],
+  5: [[30, 20], [70, 20], [50, 50], [30, 80, true], [70, 80, true]],
+  6: [[30, 18], [70, 18], [30, 50], [70, 50], [30, 82, true], [70, 82, true]],
+  7: [[30, 18], [70, 18], [50, 34], [30, 50], [70, 50], [30, 82, true], [70, 82, true]],
+  8: [[30, 18], [70, 18], [50, 34], [30, 50], [70, 50], [50, 66, true], [30, 82, true], [70, 82, true]],
   9: [
-    [32, 16], [68, 16],
-    [32, 38], [68, 38],
+    [28, 17], [72, 17],
+    [28, 39], [72, 39],
     [50, 50],
-    [32, 62, true], [68, 62, true],
-    [32, 84, true], [68, 84, true],
+    [28, 61, true], [72, 61, true],
+    [28, 83, true], [72, 83, true],
   ],
   10: [
-    [32, 16], [68, 16],
+    [28, 16], [72, 16],
     [50, 28],
-    [32, 39], [68, 39],
-    [32, 61, true], [68, 61, true],
+    [28, 39], [72, 39],
+    [28, 61, true], [72, 61, true],
     [50, 72, true],
-    [32, 84, true], [68, 84, true],
+    [28, 84, true], [72, 84, true],
   ],
 };
 
@@ -154,11 +154,11 @@ export function CardView({
         draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
       } ${
         selected
-          ? "border-amber-400 ring-2 ring-amber-300 -translate-y-1.5 z-20 shadow-[0_10px_22px_rgba(251,191,36,0.55)]"
+          ? "border-amber-400 ring-2 ring-amber-300 -translate-y-1.5 z-20 shadow-[0_10px_22px_rgba(251,191,36,0.6)]"
           : hinted
-          ? "border-cyan-300 ring-2 ring-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.85)] animate-pulse"
+          ? "border-cyan-400 ring-2 ring-cyan-300 shadow-[0_0_16px_rgba(34,211,238,0.85)]"
           : "border-slate-300 hover:border-amber-300"
-      } ${justPlaced ? "animate-[cardArrive_0.22s_ease-out]" : ""} ${shaking ? "animate-[cardShake_0.3s_ease-in-out]" : ""} ${red ? "text-[#dc1428]" : "text-[#111827]"} ${sizeCls} ${className}`}
+      } opacity-100 ${justPlaced ? "animate-[cardArrive_0.22s_ease-out]" : ""} ${shaking ? "animate-[cardShake_0.3s_ease-in-out]" : ""} ${red ? "text-[#dc1428]" : "text-[#111827]"} ${sizeCls} ${className}`}
     >
       {/* Top-left vertical rank + suit */}
       <div className="absolute top-1 left-1 sm:top-1.5 sm:left-1.5 flex flex-col items-center leading-none">
@@ -186,12 +186,12 @@ export function CardView({
           {sym}
         </div>
       ) : (
-        <div className="absolute inset-x-[15%] inset-y-[8%]">
+        <div className="absolute inset-x-[19%] inset-y-[10%]">
           {pips?.map(([x, y, flip], i) => (
             <span
               key={i}
               style={{ left: `${x}%`, top: `${y}%` }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 text-sm sm:text-xl lg:text-2xl leading-none ${
+              className={`absolute -translate-x-1/2 -translate-y-1/2 text-xs sm:text-sm lg:text-[17px] leading-none ${
                 flip ? "rotate-180" : ""
               }`}
             >

@@ -665,12 +665,6 @@ export function FreeCellGame() {
           </div>
         )}
 
-        {hintTarget && !won && !noMoves && (
-          <div className="rounded-xl border border-cyan-400/40 bg-cyan-950/60 px-4 py-2 text-center text-xs font-bold text-cyan-200">
-            💡 힌트: {hintTarget.text}
-          </div>
-        )}
-
         {/* Top Row: Left 4 FreeCells + Right 4 Foundations (clearly separated) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-10 lg:gap-14 items-start">
           <div className="grid grid-cols-4 gap-2 sm:gap-3">
