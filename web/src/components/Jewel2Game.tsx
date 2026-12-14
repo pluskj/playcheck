@@ -809,16 +809,16 @@ export function Jewel2Game() {
     (curBoard: Board, isFinish: boolean, curLevel: number) => {
       const hasMove = findHintMove(curBoard) !== null;
       if (isFinish && !hasMove) {
-        // Must use ALL Bonus Jewels in the left tray before level ends!
-        if (bonusTrayRef.current.length > 0) {
-          addFloat(3.5, 3.5, "Bonus Jewels를\n모두 사용하세요", 2);
-          return;
-        }
         let emptyCount = 0;
         for (let r = 0; r < SIZE; r++) {
           for (let c = 0; c < SIZE; c++) {
             if (!curBoard[r][c]) emptyCount++;
           }
+        }
+        // If board is 100% cleared, immediately clear level and carry over remaining Bonus Jewels!
+        if (emptyCount < SIZE * SIZE && bonusTrayRef.current.length > 0) {
+          addFloat(3.5, 3.5, "Bonus Jewels를\n모두 사용하세요", 2);
+          return;
         }
         const emptyBonus = emptyCount * 100 * curLevel;
         setScore((s) => s + emptyBonus);
