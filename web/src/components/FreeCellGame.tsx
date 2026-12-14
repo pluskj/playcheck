@@ -33,16 +33,60 @@ function playCardSfx(muted: boolean, type: "pick" | "place" | "win", ctxRef: Rea
     }
     const ctx = ctxRef.current;
     if (ctx.state === "suspended") ctx.resume();
-    const osc = ctx.createOscillator();
+    const now = ctx.currentTime;
+
+    if (type === "win") {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(f, now + i * 0.08);
+        g.gain.setValueAtTime(0.16, now + i * 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + 0.32);
+      });
+      return;
+    }
+
+    // Crisp paper-card "착 / 탁" snap using short filtered white noise + soft felt thump
+    const dur = type === "pick" ? 0.045 : 0.065;
+    const samples = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, samples, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < samples; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (samples * 0.35));
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(type === "pick" ? 2400 : 1500, now);
+    filter.Q.value = 1.2;
+
     const gain = ctx.createGain();
-    osc.type = type === "win" ? "triangle" : "sine";
-    osc.frequency.setValueAtTime(type === "pick" ? 420 : type === "place" ? 280 : 660, ctx.currentTime);
-    gain.gain.setValueAtTime(0.12, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (type === "win" ? 0.3 : 0.07));
-    osc.connect(gain);
+    gain.gain.setValueAtTime(type === "pick" ? 0.22 : 0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(filter);
+    filter.connect(gain);
     gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + (type === "win" ? 0.3 : 0.07));
+    noise.start(now);
+
+    if (type === "place") {
+      const thump = ctx.createOscillator();
+      const tg = ctx.createGain();
+      thump.type = "sine";
+      thump.frequency.setValueAtTime(165, now);
+      thump.frequency.exponentialRampToValueAtTime(65, now + 0.055);
+      tg.gain.setValueAtTime(0.16, now);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      thump.connect(tg);
+      tg.connect(ctx.destination);
+      thump.start(now);
+      thump.stop(now + 0.065);
+    }
   } catch {
     // ignore
   }
@@ -477,6 +521,18 @@ export function FreeCellGame() {
 
   const noMoves = !won && findBestHint() === null;
 
+  // Auto-hint highlight after 8 seconds of inactivity
+  useEffect(() => {
+    if (won || noMoves || canAutoComplete) return;
+    setHintTarget(null);
+    const id = setTimeout(() => {
+      const h = findBestHint();
+      if (h) setHintTarget(h);
+    }, 8000);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.moves, won, noMoves, canAutoComplete]);
+
   const handleHint = () => {
     const h = findBestHint();
     if (h) {
@@ -530,7 +586,7 @@ export function FreeCellGame() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[820px] xl:max-w-[960px] flex-1 overflow-y-auto p-3 sm:p-5 pb-6 space-y-4">
+      <div className="mx-auto w-full max-w-[820px] xl:max-w-[960px] flex-1 overflow-hidden p-3 sm:p-5 pb-6 space-y-4">
         {won && (
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-500/25 p-4 text-amber-100 font-bold">
             <Trophy className="h-5 w-5 text-amber-300" />
@@ -656,11 +712,22 @@ export function FreeCellGame() {
                     sel?.from === "col" &&
                     sel.index === ci &&
                     idx >= (sel.cardIdx ?? col.length - 1);
+                  const isHinted =
+                    hintTarget?.from === "col" && hintTarget.index === ci && isTop;
+                  // Dynamic stack compression so tall columns never cause scrollbars!
+                  const overlap =
+                    col.length <= 7
+                      ? "-96%"
+                      : col.length <= 10
+                      ? "-106%"
+                      : col.length <= 13
+                      ? "-115%"
+                      : "-122%";
                   return (
                     <div
                       key={card.id}
                       className="relative w-full"
-                      style={{ marginTop: idx === 0 ? 0 : "-96%", zIndex: idx + 1 }}
+                      style={{ marginTop: idx === 0 ? 0 : overlap, zIndex: idx + 1 }}
                     >
                       <CardView
                         card={card}
@@ -670,6 +737,7 @@ export function FreeCellGame() {
                           canDragStack && setSel({ from: "col", index: ci, cardIdx: idx })
                         }
                         selected={isSelected}
+                        hinted={isHinted}
                         onClick={() => handleColClick(ci, idx)}
                         onDoubleClick={() => canDragStack && handleDoubleClick("col", ci, idx)}
                       />

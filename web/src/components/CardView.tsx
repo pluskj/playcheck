@@ -1,10 +1,12 @@
 "use client";
 
-import { Card, SUIT_SYMBOL, Suit, isRed, rankLabel } from "@/lib/cards";
+import { Card, SUIT_SYMBOL, isRed, rankLabel } from "@/lib/cards";
 
 interface CardViewProps {
   card: Card;
   selected?: boolean;
+  hinted?: boolean;
+  justPlaced?: boolean;
   onClick?: () => void;
   onDoubleClick?: () => void;
   draggable?: boolean;
@@ -12,13 +14,6 @@ interface CardViewProps {
   small?: boolean;
   className?: string;
 }
-
-const SUIT_NAME: Record<Suit, string> = {
-  S: "spade",
-  H: "heart",
-  D: "diamond",
-  C: "club",
-};
 
 // Classic playing card pip positions [x%, y%, flipped?]
 const PIP_LAYOUTS: Record<number, [number, number, boolean?][]> = {
@@ -46,9 +41,72 @@ const PIP_LAYOUTS: Record<number, [number, number, boolean?][]> = {
   ],
 };
 
+// Clean MS-Solitaire style royal portrait (no duplicate suit icons inside)
+function CourtPortrait({ rank, red }: { rank: number; red: boolean }) {
+  const robe = red ? "#c81e3a" : "#1e293b";
+  const accent = red ? "#f59e0b" : "#38bdf8";
+  const crown = "#eab308";
+
+  return (
+    <svg viewBox="0 0 80 112" className="h-full w-full pointer-events-none">
+      {/* Subtle royal frame */}
+      <rect x="2" y="2" width="76" height="108" rx="4" fill="#fffdf7" stroke="#e2d9c8" strokeWidth="1.5" />
+      {/* Top half character */}
+      <g>
+        {/* Crown / Hat */}
+        {rank === 13 ? (
+          <path d="M24,22 L28,10 L35,17 L40,8 L45,17 L52,10 L56,22 Z" fill={crown} stroke="#92400e" strokeWidth="1.2" />
+        ) : rank === 12 ? (
+          <path d="M26,22 L31,12 L40,18 L49,12 L54,22 Z" fill={crown} stroke="#92400e" strokeWidth="1.2" />
+        ) : (
+          <path d="M24,22 Q40,8 56,22 Z" fill={robe} stroke={crown} strokeWidth="1.4" />
+        )}
+        {/* Hair / Veil */}
+        <path d="M26,22 Q24,38 28,44 L52,44 Q56,38 54,22 Z" fill={rank === 12 ? "#581c87" : "#451a03"} opacity="0.85" />
+        {/* Face */}
+        <ellipse cx="40" cy="31" rx="10" ry="11" fill="#fde6c4" stroke="#d4a373" strokeWidth="1" />
+        {/* Eyes */}
+        <circle cx="36.5" cy="29.5" r="1.2" fill="#1e293b" />
+        <circle cx="43.5" cy="29.5" r="1.2" fill="#1e293b" />
+        {/* Beard for King */}
+        {rank === 13 && (
+          <path d="M31,34 Q40,45 49,34 Q46,42 40,43 Q34,42 31,34 Z" fill="#92400e" />
+        )}
+        {/* Royal Robe */}
+        <path d="M18,56 Q22,42 40,42 Q58,42 62,56 Z" fill={robe} />
+        <path d="M33,43 L40,56 L47,43 Z" fill={crown} opacity="0.85" />
+        <circle cx="40" cy="49" r="2.5" fill={accent} />
+      </g>
+
+      {/* Mirrored bottom half */}
+      <g transform="rotate(180 40 56)">
+        {rank === 13 ? (
+          <path d="M24,22 L28,10 L35,17 L40,8 L45,17 L52,10 L56,22 Z" fill={crown} stroke="#92400e" strokeWidth="1.2" />
+        ) : rank === 12 ? (
+          <path d="M26,22 L31,12 L40,18 L49,12 L54,22 Z" fill={crown} stroke="#92400e" strokeWidth="1.2" />
+        ) : (
+          <path d="M24,22 Q40,8 56,22 Z" fill={robe} stroke={crown} strokeWidth="1.4" />
+        )}
+        <path d="M26,22 Q24,38 28,44 L52,44 Q56,38 54,22 Z" fill={rank === 12 ? "#581c87" : "#451a03"} opacity="0.85" />
+        <ellipse cx="40" cy="31" rx="10" ry="11" fill="#fde6c4" stroke="#d4a373" strokeWidth="1" />
+        <circle cx="36.5" cy="29.5" r="1.2" fill="#1e293b" />
+        <circle cx="43.5" cy="29.5" r="1.2" fill="#1e293b" />
+        {rank === 13 && (
+          <path d="M31,34 Q40,45 49,34 Q46,42 40,43 Q34,42 31,34 Z" fill="#92400e" />
+        )}
+        <path d="M18,56 Q22,42 40,42 Q58,42 62,56 Z" fill={robe} />
+        <path d="M33,43 L40,56 L47,43 Z" fill={crown} opacity="0.85" />
+        <circle cx="40" cy="49" r="2.5" fill={accent} />
+      </g>
+    </svg>
+  );
+}
+
 export function CardView({
   card,
   selected = false,
+  hinted = false,
+  justPlaced = false,
   onClick,
   onDoubleClick,
   draggable = false,
@@ -57,7 +115,7 @@ export function CardView({
   className = "",
 }: CardViewProps) {
   const sizeCls = small
-    ? "w-full aspect-[5/7] min-w-[52px]"
+    ? "w-full aspect-[5/7] min-w-[46px]"
     : "w-20 sm:w-28 aspect-[5/7]";
 
   if (!card.faceUp) {
@@ -81,8 +139,6 @@ export function CardView({
   const label = rankLabel(card.rank);
   const isCourt = card.rank >= 11;
   const isAce = card.rank === 1;
-  const courtName = card.rank === 11 ? "jack" : card.rank === 12 ? "queen" : "king";
-  const courtImg = `/games/freecell/img/faces/face-${courtName}-${SUIT_NAME[card.suit]}.png`;
   const pips = PIP_LAYOUTS[card.rank];
 
   return (
@@ -97,10 +153,12 @@ export function CardView({
       } ${
         selected
           ? "border-amber-400 ring-2 ring-amber-300 -translate-y-1.5 z-20 shadow-[0_10px_22px_rgba(251,191,36,0.55)]"
+          : hinted
+          ? "border-cyan-300 ring-2 ring-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.85)] animate-pulse"
           : "border-slate-300 hover:border-amber-300"
-      } ${red ? "text-[#dc1428]" : "text-[#111827]"} ${sizeCls} ${className}`}
+      } ${justPlaced ? "scale-[1.03]" : ""} ${red ? "text-[#dc1428]" : "text-[#111827]"} ${sizeCls} ${className}`}
     >
-      {/* Top-left vertical rank + suit (Microsoft Solitaire style) */}
+      {/* Top-left vertical rank + suit */}
       <div className="absolute top-1 left-1 sm:top-1.5 sm:left-1.5 flex flex-col items-center leading-none">
         <span className="text-[12px] sm:text-[16px] lg:text-[18px] font-black tracking-tighter">
           {label}
@@ -118,20 +176,15 @@ export function CardView({
 
       {/* Center Art */}
       {isCourt ? (
-        <div className="absolute inset-x-[18%] inset-y-[10%] flex items-center justify-center overflow-hidden rounded-md border border-amber-300/60 bg-amber-50/30">
-          <img
-            src={courtImg}
-            alt={`${label}${sym}`}
-            draggable={false}
-            className="h-full w-full object-contain pointer-events-none"
-          />
+        <div className="absolute inset-x-[21%] inset-y-[7%]">
+          <CourtPortrait rank={card.rank} red={red} />
         </div>
       ) : isAce ? (
         <div className="absolute inset-0 flex items-center justify-center text-4xl sm:text-5xl lg:text-6xl leading-none">
           {sym}
         </div>
       ) : (
-        <div className="absolute inset-x-[14%] inset-y-[8%]">
+        <div className="absolute inset-x-[15%] inset-y-[8%]">
           {pips?.map(([x, y, flip], i) => (
             <span
               key={i}
