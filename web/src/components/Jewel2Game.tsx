@@ -1364,9 +1364,9 @@ export function Jewel2Game() {
     >
       <style>{`
         @keyframes jewelDrop {
-          0% { transform: translateY(-75%); opacity: 0.35; }
-          72% { transform: translateY(6%); opacity: 1; }
-          100% { transform: translateY(0); opacity: 1; }
+          0% { transform: translateY(-85%); }
+          75% { transform: translateY(5%); }
+          100% { transform: translateY(0); }
         }
         @keyframes floatScoreUp {
           0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0; }
@@ -1581,7 +1581,7 @@ export function Jewel2Game() {
                   const swapTransform = getSwapTransform(r, c);
                   return (
                     <button
-                      key={key}
+                      key={cell.id}
                       type="button"
                       onPointerDown={(e) => handlePointerDown(r, c, e)}
                       onPointerMove={handlePointerMove}
