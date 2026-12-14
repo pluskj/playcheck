@@ -842,7 +842,7 @@ export function Jewel2Game() {
           )
         );
         setBoard(reshuffled);
-        addFloat(3, 3, "자동 셔플!", 2);
+        addFloat(3.5, 3.5, "이동할 수가 없어\n보석을 자동 셔플합니다", 2);
       }
     },
     [addFloat, sfx]
@@ -1598,7 +1598,9 @@ export function Jewel2Game() {
                             ? `${c * 32 + (SIZE - 1 - r) * 38}ms`
                             : undefined,
                       }}
-                      className={`relative flex items-center justify-center rounded-xl p-1 transition-all duration-300 cursor-grab active:cursor-grabbing ${
+                      className={`relative flex items-center justify-center rounded-xl p-1 cursor-grab active:cursor-grabbing ${
+                        swapAnim ? "transition-transform duration-200" : ""
+                      } ${
                         isSel
                           ? "bg-violet-400/35 ring-2 ring-amber-300 scale-110 z-10 shadow-[0_0_18px_rgba(251,191,36,0.7)]"
                           : isHint
@@ -1606,7 +1608,7 @@ export function Jewel2Game() {
                           : cell.stone
                           ? "bg-slate-900/60 hover:bg-slate-800/70"
                           : "bg-indigo-950/45 hover:bg-violet-800/40"
-                      } ${isPop ? "scale-125 opacity-0 duration-300" : "opacity-100"} ${
+                      } ${isPop ? "scale-125 opacity-0 transition-all duration-300" : "opacity-100"} ${
                         introWave && (dropping.size === 0 || isDrop)
                           ? "animate-jewel-intro"
                           : isDrop
