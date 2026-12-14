@@ -81,27 +81,36 @@ export function FreeCellGame() {
       return true;
     });
 
-  // Rhythmic "착-착-착" auto-complete cascade to foundations (110ms per card)
-  useEffect(() => {
-    if (!canAutoComplete) return;
-    const id = setTimeout(() => {
-      // Find lowest-rank exposed card that can go to its foundation
-      let best: { from: "free" | "col"; index: number; card: Card } | null = null;
-      for (let i = 0; i < 4; i++) {
-        const c = state.freeCells[i];
-        if (c && c.rank === state.foundations[c.suit].length + 1) {
-          if (!best || c.rank < best.card.rank) best = { from: "free", index: i, card: c };
-        }
-      }
-      for (let ci = 0; ci < 8; ci++) {
-        const col = state.columns[ci];
-        const c = col[col.length - 1];
-        if (c && c.rank === state.foundations[c.suit].length + 1) {
-          if (!best || c.rank < best.card.rank) best = { from: "col", index: ci, card: c };
-        }
-      }
-      if (!best) return;
+  // Safe auto-foundation rule (Microsoft FreeCell standard):
+  // - Aces (1) and Twos (2) ALWAYS auto-move to Foundation
+  // - Rank >= 3 auto-moves when both opposite-color foundations are >= rank - 1 (or when all columns are strictly descending)
+  const isSafeToAutoFoundation = (c: Card) => {
+    if (c.rank !== state.foundations[c.suit].length + 1) return false;
+    if (canAutoComplete || c.rank <= 2) return true;
+    const oppSuits: Suit[] = isRed(c.suit) ? ["S", "C"] : ["H", "D"];
+    return oppSuits.every((s) => state.foundations[s].length >= c.rank - 1);
+  };
 
+  // Rhythmic "착-착-착" safe auto-foundation & end-game auto-complete cascade
+  useEffect(() => {
+    if (won) return;
+    let best: { from: "free" | "col"; index: number; card: Card } | null = null;
+    for (let i = 0; i < 4; i++) {
+      const c = state.freeCells[i];
+      if (c && isSafeToAutoFoundation(c)) {
+        if (!best || c.rank < best.card.rank) best = { from: "free", index: i, card: c };
+      }
+    }
+    for (let ci = 0; ci < 8; ci++) {
+      const col = state.columns[ci];
+      const c = col[col.length - 1];
+      if (c && isSafeToAutoFoundation(c)) {
+        if (!best || c.rank < best.card.rank) best = { from: "col", index: ci, card: c };
+      }
+    }
+    if (!best) return;
+
+    const id = setTimeout(() => {
       playCardSfx(muted, "place", audioCtxRef);
       setState((prev) => {
         const nextFree = [...prev.freeCells];
@@ -119,9 +128,10 @@ export function FreeCellGame() {
           moves: prev.moves + 1,
         };
       });
-    }, 115);
+    }, canAutoComplete ? 115 : 150);
     return () => clearTimeout(id);
-  }, [canAutoComplete, state, muted]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canAutoComplete, state, muted, won]);
 
   useEffect(() => {
     if (won) return;
@@ -280,7 +290,53 @@ export function FreeCellGame() {
     setSel(null);
   };
 
-  const handleDoubleClick = (from: "col" | "free", index: number) => {
+  const handleDoubleClick = (from: "col" | "free", index: number, cardIdx?: number) => {
+    if (from === "col") {
+      const col = state.columns[index];
+      const start = cardIdx ?? col.length - 1;
+      const moving = col.slice(start);
+      if (moving.length > 1 && isValidRun(moving)) {
+        const lead = moving[0];
+        // 1. Try matching non-empty column within supermove limit
+        const matchCol = state.columns.findIndex((c, ci) => {
+          if (ci === index || c.length === 0) return false;
+          const top = c[c.length - 1];
+          return (
+            isRed(top.suit) !== isRed(lead.suit) &&
+            top.rank === lead.rank + 1 &&
+            moving.length <= maxSupermove(false)
+          );
+        });
+        if (matchCol !== -1) {
+          setHistory((h) => [...h.slice(-29), state]);
+          playCardSfx(muted, "place", audioCtxRef);
+          setState((prev) => {
+            const nextCols = prev.columns.map((c) => [...c]);
+            nextCols[index] = nextCols[index].slice(0, start);
+            nextCols[matchCol] = [...nextCols[matchCol], ...moving];
+            return { ...prev, columns: nextCols, moves: prev.moves + 1 };
+          });
+          setSel(null);
+          return;
+        }
+        // 2. Try empty column within supermove limit
+        const emptyCol = state.columns.findIndex((c, ci) => ci !== index && c.length === 0);
+        if (emptyCol !== -1 && start > 0 && moving.length <= maxSupermove(true)) {
+          setHistory((h) => [...h.slice(-29), state]);
+          playCardSfx(muted, "place", audioCtxRef);
+          setState((prev) => {
+            const nextCols = prev.columns.map((c) => [...c]);
+            nextCols[index] = nextCols[index].slice(0, start);
+            nextCols[emptyCol] = [...moving];
+            return { ...prev, columns: nextCols, moves: prev.moves + 1 };
+          });
+          setSel(null);
+          return;
+        }
+        return;
+      }
+    }
+
     const card =
       from === "free"
         ? state.freeCells[index]
@@ -615,7 +671,7 @@ export function FreeCellGame() {
                         }
                         selected={isSelected}
                         onClick={() => handleColClick(ci, idx)}
-                        onDoubleClick={() => isTop && handleDoubleClick("col", ci)}
+                        onDoubleClick={() => canDragStack && handleDoubleClick("col", ci, idx)}
                       />
                     </div>
                   );
