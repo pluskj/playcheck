@@ -1733,16 +1733,16 @@ export function Jewel2Game() {
                       onPointerMove={handlePointerMove}
                       onPointerUp={() => handlePointerUp(r, c)}
                       style={{
-                        transform: swapTransform,
-                        transitionTimingFunction: "cubic-bezier(0.25, 0.8, 0.25, 1)",
+                        transform: swapTransform ?? "none",
+                        transition: swapAnim
+                          ? "transform 220ms cubic-bezier(0.25, 0.8, 0.25, 1)"
+                          : "none",
                         animationDelay:
                           introWave && (dropping.size === 0 || isDrop)
                             ? `${c * 32 + (SIZE - 1 - r) * 38}ms`
                             : undefined,
                       }}
                       className={`relative flex items-center justify-center rounded-xl p-1 cursor-grab active:cursor-grabbing ${
-                        swapAnim ? "transition-transform duration-200" : ""
-                      } ${
                         isSel
                           ? "bg-violet-400/35 ring-2 ring-amber-300 scale-110 z-10 shadow-[0_0_18px_rgba(251,191,36,0.7)]"
                           : isHint
