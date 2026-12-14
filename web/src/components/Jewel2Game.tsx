@@ -1190,8 +1190,45 @@ export function Jewel2Game() {
 
   const handleNextLevel = () => {
     const nextLv = level + 1;
+    const colors = gemCountForLevel(nextLv);
+    const nextBoard: Board = board.map((row) => [...row]);
+    const newlyDropped = new Set<string>();
+
+    // Keep all leftover gems/stones at the bottom and fill empty spaces above with new gems!
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (nextBoard[r][c] === null) {
+          let g = Math.floor(Math.random() * colors);
+          let guard = 0;
+          while (
+            guard < 12 &&
+            ((c >= 2 && nextBoard[r][c - 1]?.type === g && nextBoard[r][c - 2]?.type === g) ||
+              (r >= 2 && nextBoard[r - 1][c]?.type === g && nextBoard[r - 2][c]?.type === g))
+          ) {
+            g = (g + 1) % colors;
+            guard++;
+          }
+          nextBoard[r][c] = makeGem(g);
+          newlyDropped.add(`${r},${c}`);
+        }
+      }
+    }
+
+    // Add 1~2 new stone blocks among newly dropped upper cells on Level 2+
+    const newStones = Math.min(2, newlyDropped.size);
+    const dropArr = Array.from(newlyDropped);
+    for (let i = 0; i < newStones; i++) {
+      const pick = dropArr[Math.floor(Math.random() * dropArr.length)];
+      if (pick) {
+        const [sr, sc] = pick.split(",").map(Number);
+        nextBoard[sr][sc] = makeStone();
+      }
+    }
+
     setLevel(nextLv);
-    setBoard(createLevelBoard(nextLv));
+    setBoard(nextBoard);
+    setDropping(newlyDropped);
+    setTimeout(() => setDropping(new Set()), 450);
     setLevelScore(0);
     setFinishPhase(false);
     setClearSummary(null);
