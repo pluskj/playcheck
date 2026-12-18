@@ -359,20 +359,20 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
             <circle cx="29" cy="21" r="2.6" fill="#ffffff" opacity="0.95" />
           </svg>
         );
-      default: // Pure White Star Diamond (Level 4+ — clearly distinct from Blue Sapphire)
+      default: // Lustrous Round White Pearl Orb (unique circular silhouette — never confused with 4-point Color Blaster)
         return (
           <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_10px_rgba(248,250,252,0.75)]">
             <defs>
-              <linearGradient id="whiteDiaA" x1="0" y1="0" x2="1" y2="1">
+              <radialGradient id="pearlGrad" cx="35%" cy="30%" r="65%">
                 <stop offset="0%" stopColor="#ffffff" />
-                <stop offset="50%" stopColor="#e2e8f0" />
+                <stop offset="45%" stopColor="#f1f5f9" />
+                <stop offset="80%" stopColor="#cbd5e1" />
                 <stop offset="100%" stopColor="#64748b" />
-              </linearGradient>
+              </radialGradient>
             </defs>
-            <polygon points="32,3 42,22 61,32 42,42 32,61 22,42 3,32 22,22" fill="url(#whiteDiaA)" stroke="#ffffff" strokeWidth="1.8" />
-            <polygon points="32,12 39,25 52,32 39,39 32,52 25,39 12,32 25,25" fill="#cbd5e1" opacity="0.65" />
-            <polygon points="32,12 39,25 32,32 25,25" fill="#ffffff" opacity="0.95" />
-            <circle cx="32" cy="24" r="3" fill="#ffffff" />
+            <circle cx="32" cy="32" r="24" fill="url(#pearlGrad)" stroke="#ffffff" strokeWidth="1.8" />
+            <ellipse cx="24" cy="21" rx="8" ry="5" fill="#ffffff" opacity="0.9" transform="rotate(-25 24 21)" />
+            <circle cx="42" cy="43" r="3" fill="#ffffff" opacity="0.45" />
           </svg>
         );
     }
