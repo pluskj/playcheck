@@ -159,10 +159,117 @@ const QUESTIONS: QuizItem[] = [
     answer: 0,
     explanation: "아주 가벼운 일이라도 혼자 하는 것보다 여럿이 힘을 합쳐 협력하면 훨씬 쉽다는 뜻입니다.",
   },
+  // 추가 사자성어 & 속담 (랜덤 출제용)
+  {
+    category: "idiom",
+    prompt: "일곱 번 넘어져도 여덟 번 일어난다는 불굴의 의지를 뜻하는 사자성어는?",
+    hint: "七顚八起",
+    options: ["칠전팔기", "권토중래", "와신상담", "배수지진"],
+    answer: 0,
+    explanation: "칠전팔기(七顚八起): 여러 번 실패하더라도 굴하지 않고 끝까지 도전하는 정신을 뜻합니다.",
+  },
+  {
+    category: "idiom",
+    prompt: "원수를 갚거나 목표를 이루기 위해 온갖 고생을 참고 견딘다는 뜻은?",
+    hint: "臥薪嘗膽",
+    options: ["와신상담", "동병상련", "설상가상", "오월동주"],
+    answer: 0,
+    explanation: "와신상담(臥薪嘗膽): 섶에 눕고 쓸개를 씹는다는 뜻으로, 큰 뜻을 이루기 위해 고난을 이겨냄을 비유합니다.",
+  },
+  {
+    category: "idiom",
+    prompt: "같은 처지에 있는 사람들끼리 서로 가엾게 여기고 돕는다는 뜻은?",
+    hint: "同病相憐",
+    options: ["동병상련", "이심전심", "일심동체", "상부상조"],
+    answer: 0,
+    explanation: "동병상련(同病相憐): 같은 병을 앓는 사람끼리 서로 불쌍히 여긴다는 뜻입니다.",
+  },
+  {
+    category: "idiom",
+    prompt: "눈 위에 서리가 덮인다는 뜻으로, 안 좋은 일이 겹쳐 일어남을 뜻하는 말은?",
+    hint: "雪上加霜",
+    options: ["설상가상", "금상첨화", "사면초가", "진퇴양난"],
+    answer: 0,
+    explanation: "설상가상(雪上加霜): 어려운 상황 위에 또 다른 불행이 겹쳐 닥침을 이르는 말입니다.",
+  },
+  {
+    category: "idiom",
+    prompt: "나아갈 수도 물러설 수도 없는 난처한 처지를 뜻하는 사자성어는?",
+    hint: "進退兩難",
+    options: ["진퇴양난", "우왕좌왕", "동분서주", "좌충우돌"],
+    answer: 0,
+    explanation: "진퇴양난(進退兩難): 이러지도 저러지도 못할 만큼 곤란한 상황에 놓였을 때 쓰는 말입니다.",
+  },
+  {
+    category: "idiom",
+    prompt: "가장 중요한 마지막 부분을 완성하여 전체를 빛나게 한다는 뜻은?",
+    hint: "畫龍點睛",
+    options: ["화룡점정", "금의환향", "백년해로", "만사형통"],
+    answer: 0,
+    explanation: "화룡점정(畫龍點睛): 용을 그린 뒤 마지막으로 눈동자를 찍어 넣는다는 뜻으로, 결정적인 마무리를 이릅니다.",
+  },
+  {
+    category: "idiom",
+    prompt: "말하지 않아도 마음과 마음이 서로 통한다는 뜻의 사자성어는?",
+    hint: "以心傳心",
+    options: ["이심전심", "동문서답", "유구무언", "구밀복검"],
+    answer: 0,
+    explanation: "이심전심(以心傳心): 굳이 말로 설명하지 않아도 서로의 뜻을 깊이 이해하고 통함을 뜻합니다.",
+  },
+  {
+    category: "idiom",
+    prompt: "어려움이 지나고 나면 반드시 바른 이치대로 돌아간다는 뜻은?",
+    hint: "事必歸正",
+    options: ["사필귀정", "인과응보", "자업자득", "권선징악"],
+    answer: 0,
+    explanation: "사필귀정(事必歸正): 모든 일은 결국 옳고 바른 이치대로 돌아가게 되어 있다는 뜻입니다.",
+  },
+  {
+    category: "proverb",
+    prompt: "빈칸에 알맞은 말은? '세 살 버릇 (     )까지 간다'",
+    hint: "어릴 때 습관",
+    options: ["여든", "마흔", "예순", "백 살"],
+    answer: 0,
+    explanation: "어릴 적에 몸에 밴 습관은 나이가 들어도 쉽게 고쳐지지 않는다는 뜻입니다.",
+  },
+  {
+    category: "proverb",
+    prompt: "'원숭이도 나무에서 떨어질 때가 있다'의 올바른 뜻은?",
+    hint: "전문가의 실수",
+    options: ["아무리 익숙하고 뛰어난 사람도 가끔 실수할 수 있다", "높은 곳에 오르면 위험하다", "방심하면 남에게 진다", "연습을 게을리하면 안 된다"],
+    answer: 0,
+    explanation: "아무리 능숙하고 잘하는 사람이라도 때로는 뜻밖의 실수를 저지를 수 있음을 일깨우는 속담입니다.",
+  },
+  {
+    category: "proverb",
+    prompt: "빈칸에 알맞은 말은? '돌다리도 (     ) 건너라'",
+    hint: "신중함",
+    options: ["두들겨 보고", "뛰어가며", "웃으면서", "함께"],
+    answer: 0,
+    explanation: "아무리 확실하고 안전해 보이는 일이라도 한 번 더 꼼꼼히 확인하고 신중하게 행동하라는 뜻입니다.",
+  },
+  {
+    category: "proverb",
+    prompt: "'빈 수레가 요란하다'가 비유하는 상황은?",
+    hint: "실속과 겉치레",
+    options: ["실속이 없는 사람일수록 겉으로 더 떠들고 자랑한다", "짐이 가벼우면 빨리 갈 수 있다", "준비 없이 떠나면 고생한다", "혼자 일하면 소리가 크다"],
+    answer: 0,
+    explanation: "지식이나 실력이 부족한 사람일수록 오히려 더 아는 체하고 요란하게 떠든다는 뜻입니다.",
+  },
 ];
+
+function shufflePool(arr: QuizItem[], limit = 15): QuizItem[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, Math.min(limit, copy.length));
+}
 
 export function KnowledgeQuizGame() {
   const [tab, setTab] = useState<"all" | "idiom" | "proverb">("all");
+  const [pool, setPool] = useState<QuizItem[]>(() => QUESTIONS.slice(0, 15));
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [score, setScore] = useState(0);
@@ -257,11 +364,12 @@ export function KnowledgeQuizGame() {
     else el.requestFullscreen().catch(() => {});
   };
 
-  const pool = tab === "all" ? QUESTIONS : QUESTIONS.filter((q) => q.category === tab);
   const current = pool[idx] ?? pool[0];
 
   const switchTab = (next: "all" | "idiom" | "proverb") => {
     setTab(next);
+    const filtered = next === "all" ? QUESTIONS : QUESTIONS.filter((q) => q.category === next);
+    setPool(shufflePool(filtered, 15));
     setIdx(0);
     setPicked(null);
     setScore(0);

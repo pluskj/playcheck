@@ -79,7 +79,7 @@ interface JewelRankEntry {
   date: string;
 }
 
-const GEM_COLORS = ["#ff3b6b", "#2986ff", "#1fe066", "#ffd629", "#d946ef", "#22d3ee"];
+const GEM_COLORS = ["#ff3b6b", "#2986ff", "#1fe066", "#ffd629", "#d946ef", "#f1f5f9"];
 let cellUid = 1;
 const makeGem = (type: number, special: SpecialType = "none"): Cell => ({
   id: cellUid++,
@@ -359,19 +359,20 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
             <circle cx="29" cy="21" r="2.6" fill="#ffffff" opacity="0.95" />
           </svg>
         );
-      default:
+      default: // Pure White Star Diamond (Level 4+ — clearly distinct from Blue Sapphire)
         return (
-          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(34,211,238,0.6)]">
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_10px_rgba(248,250,252,0.75)]">
             <defs>
-              <linearGradient id="aquaA" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#cffafe" />
-                <stop offset="50%" stopColor="#06b6d4" />
-                <stop offset="100%" stopColor="#164e63" />
+              <linearGradient id="whiteDiaA" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#ffffff" />
+                <stop offset="50%" stopColor="#e2e8f0" />
+                <stop offset="100%" stopColor="#64748b" />
               </linearGradient>
             </defs>
-            <polygon points="32,4 56,22 46,58 18,58 8,22" fill="url(#aquaA)" stroke="#a5f3fc" strokeWidth="1.5" />
-            <polygon points="32,14 46,26 40,48 24,48 18,26" fill="#0891b2" opacity="0.8" />
-            <circle cx="28" cy="20" r="3" fill="#ffffff" opacity="0.92" />
+            <polygon points="32,3 42,22 61,32 42,42 32,61 22,42 3,32 22,22" fill="url(#whiteDiaA)" stroke="#ffffff" strokeWidth="1.8" />
+            <polygon points="32,12 39,25 52,32 39,39 32,52 25,39 12,32 25,25" fill="#cbd5e1" opacity="0.65" />
+            <polygon points="32,12 39,25 32,32 25,25" fill="#ffffff" opacity="0.95" />
+            <circle cx="32" cy="24" r="3" fill="#ffffff" />
           </svg>
         );
     }
@@ -1304,6 +1305,13 @@ export function Jewel2Game() {
   const handleNextLevel = () => {
     const nextLv = level + 1;
     const colors = gemCountForLevel(nextLv);
+    // Level-up gift: grant 1 random Bonus Jewel into the left tray!
+    const giftGem = Math.floor(Math.random() * 5);
+    setBonusTray((prev) => {
+      const nextTray = [...prev, giftGem].slice(0, 9);
+      bonusTrayRef.current = nextTray;
+      return nextTray;
+    });
     const nextBoard: Board = board.map((row) => [...row]);
     const newlyDropped = new Set<string>();
 
@@ -1829,12 +1837,15 @@ export function Jewel2Game() {
                       <span className="font-bold text-amber-300">+{clearSummary.emptyBonus.toLocaleString()}</span>
                     </div>
                   </div>
+                  <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-200">
+                    🎁 승급 선물: Bonus Jewel +1개 지급!
+                  </div>
                   <button
                     type="button"
                     onClick={handleNextLevel}
                     className="w-full rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 py-3 text-sm font-black text-slate-950 shadow-lg hover:from-amber-300 hover:to-orange-400 transition"
                   >
-                    Level {clearSummary.level + 1} 도전하기 →
+                    선물 받고 Level {clearSummary.level + 1} 도전 →
                   </button>
                 </div>
               </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Lightbulb, Maximize2, RotateCcw, Trophy, Undo2, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, Award, Lightbulb, Maximize2, RotateCcw, Trophy, Undo2, Volume2, VolumeX } from "lucide-react";
 import { Card, Suit, createDeck, isRed } from "@/lib/cards";
 import { CardView } from "./CardView";
 
@@ -162,8 +162,22 @@ export function FreeCellGame() {
   };
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [nickname, setNickname] = useState("플레이어");
+  const [rankings, setRankings] = useState<{ nickname: string; score: number; seconds: number; moves: number }[]>([]);
+  const [saved, setSaved] = useState(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const r = localStorage.getItem("freecell_rankings_v1");
+      if (r) setRankings(JSON.parse(r));
+      const n = localStorage.getItem("freecell_nickname_v1");
+      if (n) setNickname(n);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const toggleFullscreen = () => {
     const el = rootRef.current;
@@ -611,11 +625,33 @@ export function FreeCellGame() {
     }
   };
 
+  const finalScore = Math.max(500, 3000 - state.moves * 8 - seconds * 2);
+
+  const handleSaveRank = () => {
+    if (saved) return;
+    const entry = {
+      nickname: nickname.trim() || "플레이어",
+      score: finalScore,
+      seconds,
+      moves: state.moves,
+    };
+    const next = [...rankings, entry].sort((a, b) => b.score - a.score).slice(0, 10);
+    setRankings(next);
+    setSaved(true);
+    try {
+      localStorage.setItem("freecell_rankings_v1", JSON.stringify(next));
+      localStorage.setItem("freecell_nickname_v1", entry.nickname);
+    } catch {
+      // ignore
+    }
+  };
+
   const reset = () => {
     setSel(null);
     setHintTarget(null);
     setHistory([]);
     setSeconds(0);
+    setSaved(false);
     setState(initFreeCell());
   };
 
@@ -670,9 +706,32 @@ export function FreeCellGame() {
 
       <div className="mx-auto w-full max-w-[820px] xl:max-w-[960px] flex-1 overflow-hidden p-3 sm:p-5 pb-6 space-y-4">
         {won && (
-          <div className="flex items-center justify-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-500/25 p-4 text-amber-100 font-bold">
-            <Trophy className="h-5 w-5 text-amber-300" />
-            축하합니다! FreeCell을 {timeStr} ({state.moves}회) 만에 클리어했습니다!
+          <div className="rounded-2xl border border-amber-300/60 bg-slate-950/80 p-4 text-center text-amber-100 space-y-3 shadow-xl">
+            <div className="flex items-center justify-center gap-2 text-base font-black text-amber-300">
+              <Trophy className="h-5 w-5" />
+              🎉 FreeCell 클리어! {finalScore.toLocaleString()}점 ({timeStr} · {state.moves}회)
+            </div>
+            {!saved ? (
+              <div className="mx-auto flex max-w-xs gap-2">
+                <input
+                  type="text"
+                  maxLength={12}
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  placeholder="닉네임"
+                  className="flex-1 rounded-xl border border-white/15 bg-black/40 px-3 py-1.5 text-xs text-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveRank}
+                  className="rounded-xl bg-amber-400 px-4 py-1.5 text-xs font-black text-slate-950"
+                >
+                  랭킹 등록
+                </button>
+              </div>
+            ) : (
+              <div className="text-xs font-bold text-emerald-300">✓ 명예의 전당에 등록되었습니다!</div>
+            )}
           </div>
         )}
 
@@ -826,6 +885,29 @@ export function FreeCellGame() {
             </div>
           ))}
         </div>
+
+        {rankings.length > 0 && (
+          <div className="rounded-2xl border border-white/10 bg-black/35 p-3.5 space-y-2 backdrop-blur-xs">
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+              <Award className="h-4 w-4" />
+              FreeCell 명예의 전당 TOP {Math.min(5, rankings.length)}
+            </div>
+            <div className="divide-y divide-white/5 text-xs">
+              {rankings.slice(0, 5).map((r, i) => (
+                <div key={`${r.nickname}-${r.score}-${i}`} className="flex items-center justify-between py-1">
+                  <div className="flex items-center gap-2">
+                    <span className="w-12 shrink-0 whitespace-nowrap font-black text-amber-300">
+                      {i === 0 ? "👑 1위" : `${i + 1}위`}
+                    </span>
+                    <span className="font-bold text-white">{r.nickname}</span>
+                    <span className="text-[10px] text-slate-400">{r.moves}회</span>
+                  </div>
+                  <span className="font-mono font-black text-amber-300">{r.score.toLocaleString()}점</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Bottom Microsoft-style Toolbar */}
