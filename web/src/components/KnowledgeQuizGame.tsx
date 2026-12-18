@@ -258,17 +258,46 @@ const QUESTIONS: QuizItem[] = [
   },
 ];
 
-function shufflePool(arr: QuizItem[], limit = 15): QuizItem[] {
+function getTodayKstKey() {
+  const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  const y = kst.getUTCFullYear();
+  const m = String(kst.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(kst.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shufflePool(arr: QuizItem[], limit = 15, seedStr?: string): QuizItem[] {
+  let rand: () => number = Math.random;
+  if (seedStr) {
+    let h = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      h ^= seedStr.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    rand = mulberry32(h);
+  }
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rand() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy.slice(0, Math.min(limit, copy.length));
 }
 
 export function KnowledgeQuizGame() {
-  const [tab, setTab] = useState<"all" | "idiom" | "proverb">("all");
+  const [tab, setTab] = useState<"all" | "idiom" | "proverb" | "daily">("all");
+  const [dailyCleared, setDailyCleared] = useState(false);
   const [pool, setPool] = useState<QuizItem[]>(() => QUESTIONS.slice(0, 15));
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
@@ -290,6 +319,8 @@ export function KnowledgeQuizGame() {
       if (r) setRankings(JSON.parse(r));
       const n = localStorage.getItem("quiz_nickname_v1");
       if (n) setNickname(n);
+      const dc = localStorage.getItem(`quiz_daily_${getTodayKstKey()}`);
+      if (dc === "1") setDailyCleared(true);
     } catch {
       // ignore
     }
@@ -366,10 +397,14 @@ export function KnowledgeQuizGame() {
 
   const current = pool[idx] ?? pool[0];
 
-  const switchTab = (next: "all" | "idiom" | "proverb") => {
+  const switchTab = (next: "all" | "idiom" | "proverb" | "daily") => {
     setTab(next);
-    const filtered = next === "all" ? QUESTIONS : QUESTIONS.filter((q) => q.category === next);
-    setPool(shufflePool(filtered, 15));
+    if (next === "daily") {
+      setPool(shufflePool(QUESTIONS, 10, `quiz-${getTodayKstKey()}`));
+    } else {
+      const filtered = next === "all" ? QUESTIONS : QUESTIONS.filter((q) => q.category === next);
+      setPool(shufflePool(filtered, 15));
+    }
     setIdx(0);
     setPicked(null);
     setScore(0);
@@ -401,6 +436,14 @@ export function KnowledgeQuizGame() {
     if (idx + 1 >= pool.length) {
       playSfx("finish");
       setFinished(true);
+      if (tab === "daily") {
+        setDailyCleared(true);
+        try {
+          localStorage.setItem(`quiz_daily_${getTodayKstKey()}`, "1");
+        } catch {
+          // ignore
+        }
+      }
     } else {
       setIdx((i) => i + 1);
       setPicked(null);
@@ -444,19 +487,24 @@ export function KnowledgeQuizGame() {
       `}</style>
       <div className="relative rounded-3xl border border-indigo-400/25 bg-gradient-to-b from-[#131a33] to-[#0c1124] p-5 sm:p-8 shadow-2xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-full border border-white/10 bg-black/30 p-1">
+          <div className="inline-flex flex-wrap rounded-full border border-white/10 bg-black/30 p-1">
             {[
               { id: "all", label: "전체 퀴즈" },
               { id: "idiom", label: "사자성어" },
               { id: "proverb", label: "속담 풀이" },
+              { id: "daily", label: dailyCleared ? "✓ 오늘의 10문제" : "★ 오늘의 10문제" },
             ].map((t) => (
               <button
                 key={t.id}
                 type="button"
-                onClick={() => switchTab(t.id as "all" | "idiom" | "proverb")}
+                onClick={() => switchTab(t.id as "all" | "idiom" | "proverb" | "daily")}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                   tab === t.id
-                    ? "bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow"
+                    ? t.id === "daily"
+                      ? "bg-amber-400 text-slate-950 shadow"
+                      : "bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow"
+                    : t.id === "daily"
+                    ? "text-amber-300 hover:text-amber-200"
                     : "text-slate-400 hover:text-white"
                 }`}
               >

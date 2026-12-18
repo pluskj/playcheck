@@ -7,11 +7,12 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `Game Collection — ${CURRENT_YEAR} 스파이더·프리셀·쥬얼리2·2048 무료 웹게임`,
+    default: `Game Collection — ${CURRENT_YEAR} 스파이더·프리셀·쥬얼리2·스도쿠·틀린그림 무료 웹게임`,
     template: "%s | Game Collection",
   },
   description:
-    "설치나 로그인 없이 PC·모바일 브라우저에서 바로 즐기는 Game Collection! 스파이더, 프리셀, 쥬얼리2, 2048, 단어퀴즈, 반응속도 테스트를 무료로 플레이하세요.",
+    "설치나 로그인 없이 PC·모바일 브라우저에서 바로 즐기는 Game Collection! 스파이더, 프리셀, 쥬얼리2, 스도쿠, 틀린그림찾기, 사자성어·속담 퀴즈를 무료로 플레이하세요.",
+  manifest: "/manifest.json",
   openGraph: {
     type: "website",
     locale: "ko_KR",
@@ -39,6 +40,10 @@ export default function RootLayout({
       <head>
         <meta name="color-scheme" content="only light" />
         <meta name="supported-color-schemes" content="light" />
+        <meta name="theme-color" content="#0b1324" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="Game Collection" />
+        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
         {adsenseId && (
           <script
             async
