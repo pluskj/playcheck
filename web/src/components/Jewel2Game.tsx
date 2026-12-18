@@ -359,20 +359,21 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
             <circle cx="29" cy="21" r="2.6" fill="#ffffff" opacity="0.95" />
           </svg>
         );
-      default: // Lustrous Round White Pearl Orb (unique circular silhouette — never confused with 4-point Color Blaster)
+      default: // Faceted Silver-White Pentagon Diamond (matches all other faceted gems, distinct color)
         return (
-          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_10px_rgba(248,250,252,0.75)]">
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_9px_rgba(226,232,240,0.7)]">
             <defs>
-              <radialGradient id="pearlGrad" cx="35%" cy="30%" r="65%">
+              <linearGradient id="whitePentA" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stopColor="#ffffff" />
-                <stop offset="45%" stopColor="#f1f5f9" />
-                <stop offset="80%" stopColor="#cbd5e1" />
-                <stop offset="100%" stopColor="#64748b" />
-              </radialGradient>
+                <stop offset="48%" stopColor="#cbd5e1" />
+                <stop offset="100%" stopColor="#475569" />
+              </linearGradient>
             </defs>
-            <circle cx="32" cy="32" r="24" fill="url(#pearlGrad)" stroke="#ffffff" strokeWidth="1.8" />
-            <ellipse cx="24" cy="21" rx="8" ry="5" fill="#ffffff" opacity="0.9" transform="rotate(-25 24 21)" />
-            <circle cx="42" cy="43" r="3" fill="#ffffff" opacity="0.45" />
+            <polygon points="32,4 56,22 46,58 18,58 8,22" fill="url(#whitePentA)" stroke="#ffffff" strokeWidth="1.5" />
+            <polygon points="32,14 46,26 40,48 24,48 18,26" fill="#94a3b8" opacity="0.6" />
+            <polygon points="32,4 56,22 46,26 32,14" fill="#ffffff" opacity="0.7" />
+            <polygon points="32,14 45,25 32,29 19,25" fill="#ffffff" opacity="0.65" />
+            <circle cx="28" cy="20" r="3" fill="#ffffff" opacity="0.95" />
           </svg>
         );
     }
