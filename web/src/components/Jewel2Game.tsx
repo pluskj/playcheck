@@ -281,7 +281,7 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
     switch (cell.type) {
       case 0:
         return (
-          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(255,40,90,0.55)]">
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)]">
             <defs>
               <linearGradient id="rubyA" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stopColor="#ff8ca8" />
@@ -297,7 +297,7 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
         );
       case 1:
         return (
-          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(37,130,255,0.55)]">
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)]">
             <defs>
               <linearGradient id="saphA" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stopColor="#8fd3ff" />
@@ -313,7 +313,7 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
         );
       case 2:
         return (
-          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(16,220,96,0.55)]">
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)]">
             <defs>
               <linearGradient id="emerA" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stopColor="#9effb8" />
@@ -329,7 +329,7 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
         );
       case 3:
         return (
-          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(255,204,20,0.55)]">
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)]">
             <defs>
               <linearGradient id="topazA" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stopColor="#fff7a8" />
@@ -345,7 +345,7 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
         );
       case 4:
         return (
-          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_8px_rgba(217,70,239,0.6)]">
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)]">
             <defs>
               <linearGradient id="ameA" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stopColor="#f8b4ff" />
@@ -359,21 +359,22 @@ function GemSvg({ cell, size = "100%" }: { cell: Cell; size?: string | number })
             <circle cx="29" cy="21" r="2.6" fill="#ffffff" opacity="0.95" />
           </svg>
         );
-      default: // Faceted Silver-White Pentagon Diamond (matches all other faceted gems, distinct color)
+      default: // Crisp Faceted Silver-White Pentagon Diamond
         return (
-          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_4px_9px_rgba(226,232,240,0.7)]">
+          <svg viewBox="0 0 64 64" width={size} height={size} className="pointer-events-none drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)]">
             <defs>
               <linearGradient id="whitePentA" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stopColor="#ffffff" />
-                <stop offset="48%" stopColor="#cbd5e1" />
-                <stop offset="100%" stopColor="#475569" />
+                <stop offset="50%" stopColor="#e2e8f0" />
+                <stop offset="100%" stopColor="#64748b" />
               </linearGradient>
             </defs>
-            <polygon points="32,4 56,22 46,58 18,58 8,22" fill="url(#whitePentA)" stroke="#ffffff" strokeWidth="1.5" />
-            <polygon points="32,14 46,26 40,48 24,48 18,26" fill="#94a3b8" opacity="0.6" />
-            <polygon points="32,4 56,22 46,26 32,14" fill="#ffffff" opacity="0.7" />
-            <polygon points="32,14 45,25 32,29 19,25" fill="#ffffff" opacity="0.65" />
-            <circle cx="28" cy="20" r="3" fill="#ffffff" opacity="0.95" />
+            <polygon points="32,4 56,22 46,58 18,58 8,22" fill="url(#whitePentA)" stroke="#f8fafc" strokeWidth="1.4" />
+            <polygon points="32,14 46,26 40,48 24,48 18,26" fill="#cbd5e1" stroke="#f8fafc" strokeWidth="0.8" />
+            <polygon points="32,4 8,22 18,26 32,14" fill="#ffffff" opacity="0.9" />
+            <polygon points="46,26 56,22 46,58 40,48" fill="#475569" opacity="0.45" />
+            <polygon points="32,14 45,25 32,29 19,25" fill="#ffffff" opacity="0.8" />
+            <circle cx="27" cy="20" r="2.6" fill="#ffffff" />
           </svg>
         );
     }
