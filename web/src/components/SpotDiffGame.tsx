@@ -132,7 +132,7 @@ export function SpotDiffGame() {
     const y = ((e.clientY - rect.top) / rect.height) * 300;
 
     const hit = stage.diffs.find(
-      (d) => !found.has(d.id) && Math.hypot(d.x - x, d.y - y) <= d.r + 6
+      (d) => !found.has(d.id) && Math.hypot(d.x - x, d.y - y) <= d.r + 10
     );
     if (hit) {
       playSfx(true);
@@ -378,7 +378,7 @@ export function SpotDiffGame() {
                 y="0"
                 width="400"
                 height="300"
-                preserveAspectRatio="xMidYMid slice"
+                preserveAspectRatio="none"
               />
               {stage.diffs.map((d) => {
                 const isFound = found.has(d.id);
